@@ -10,11 +10,11 @@ pub struct ServerConfig {
 }
 
 impl  ServerConfig {
-    fn get_host(&self)->String
+    pub fn get_host(&self)->String
     {
         self.host.clone()
     }
-    fn get_port(&self)->u16
+    pub fn get_port(&self)->u16
     {
         self.port
     }
