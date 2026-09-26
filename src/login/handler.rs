@@ -173,13 +173,15 @@
 
 use std::fmt::format;
 use axum::{response::Json};
-use axum::response::IntoResponse;
+use axum::extract::{Query,Path,State};
+use axum::response::{IntoResponse};
 use sea_query::SqlWriter;
 use crate::login::model::LoginRequest;
+use crate::utils::RAPI;
 
-pub async fn login(Json(data):Json<LoginRequest>)->impl IntoResponse
+pub async fn login(Json(data):Json<LoginRequest>) ->RAPI<()>
 {
-    println!("{}",data.username);
-    format!("你好,:{}",data.username)
+    println!("Login:{}<pwd:{}",data.username,data.password);
+    RAPI::err("失败")
 }
 
