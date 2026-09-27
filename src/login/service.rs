@@ -124,3 +124,14 @@
 //         })
 //     }
 // }
+
+use std::collections::HashMap;
+
+
+pub async  fn chuli() ->HashMap<String,String>
+{
+    let mut a=HashMap::new();
+    a.insert(String::from("信息"),String::from("这是后端返回的信息"));
+    return a;
+
+}
