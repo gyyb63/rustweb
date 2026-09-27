@@ -1,7 +1,7 @@
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 //用户表
-struct sysUser
+struct SysUser
 {
     id:i64,
     username:String,
@@ -10,7 +10,7 @@ struct sysUser
     phone:String,
     status:String,
     name:String,
-    createTime:DateTime,
-    updateTime:DateTime,
+    create_time:DateTime,
+    update_time:DateTime,
 }
 

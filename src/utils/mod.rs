@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use sea_orm::IntoActiveValue;
+
 #[derive(Deserialize,Serialize)]
 pub struct RAPI<T>
 {
@@ -21,6 +23,14 @@ impl<T>  RAPI<T>
             msg:Some(msg.to_string()),
             code:Some(500),
             data:None
+        }
+    }
+    pub fn chenggon(data:T)->RAPI<T>
+    {
+        Self{
+            msg:Some("成功".to_string()),
+            data:Some(data),
+            code:Some(200),
         }
     }
 }

@@ -126,7 +126,8 @@
 // }
 
 use std::collections::HashMap;
-
+use sea_query::Iden;
+use crate::login::model::UserResponse;
 
 pub async  fn chuli() ->HashMap<String,String>
 {
@@ -134,4 +135,15 @@ pub async  fn chuli() ->HashMap<String,String>
     a.insert(String::from("信息"),String::from("这是后端返回的信息"));
     return a;
 
+}
+pub async fn kaishi()->Vec<UserResponse>
+{
+    let mut a:Vec<UserResponse>=Vec::new();
+    let mut data=UserResponse {
+        username: "123456".to_string(),
+        email: "没有邮箱.".to_string(),
+        id: 10
+    };
+    a.push(data);
+    a
 }
