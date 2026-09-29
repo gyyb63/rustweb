@@ -1,4 +1,3 @@
-use axum::http::Error;
 use serde::{Deserialize, Serialize};
 
 
@@ -7,6 +6,8 @@ use serde::{Deserialize, Serialize};
 pub struct DatabaseConfig
 {
     mysql:Option<MysqlConfig>,
+    /// Redis 配置（预留字段，当前未接入；config.yml 尚无 redis 节）
+    #[allow(dead_code)]
     redis:Option<RedisConfig>
 }
 
@@ -48,7 +49,7 @@ pub struct MysqlConfig {
 impl MysqlConfig {
     pub fn url(&self)->String
     {
-        format!("mysql://{}:{}@{}:{}/{}?charset=utf8mb4&timezone=UTC",self.username,self.password,self.host,self.port,self.dbname)
+        format!("mysql://{}:{}@{}:{}/{}?charset=utf8mb4",self.username,self.password,self.host,self.port,self.dbname)
     }
 }
 fn default_port() -> u16 { 3306 }

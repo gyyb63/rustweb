@@ -1,16 +1,16 @@
 mod dbconfig;
 mod logconfig;
-mod serverConfig;
 mod jwtconfig;
+mod server_config;
 use config::{Config, Environment, File};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
-    pub server: serverConfig::ServerConfig,
+    pub server: server_config::ServerConfig,
     pub database: dbconfig::DatabaseConfig,
-    pub jwt: jwtconfig::jwtConfig,
+    pub jwt: jwtconfig::JwtConfig,
     // pub security: SecurityConfig,
     // pub cors: CorsConfig,
     pub logging: logconfig::LoggingConfig,
@@ -28,7 +28,7 @@ impl AppConfig {
             .build()?
             .try_deserialize()
     }
-    pub fn getjwtconfig(&self)->&jwtconfig::jwtConfig
+    pub fn getjwtconfig(&self)->&jwtconfig::JwtConfig
     {
         &self.jwt
     }
