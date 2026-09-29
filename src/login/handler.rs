@@ -176,15 +176,20 @@ use std::fmt::format;
 use axum::{response::Json};
 use axum::extract::{Query, Path, State, Multipart};
 use axum::response::{Html, IntoResponse};
-use sea_query::SqlWriter;
-use crate::login::model::LoginRequest;
+// use sea_query::{Iden, SqlWriter};
+use crate::login::model::{AuthResponse, LoginRequest, RefreshRequest, UserResponse};
+use crate::login::service::login_service;
 use crate::utils::RAPI;
 
-pub async fn login(Json(data):Json<LoginRequest>) ->RAPI<()>
+
+//登录请求
+pub async fn login(Json(data):Json<LoginRequest>) ->RAPI<(RefreshRequest,UserResponse)>
 {
-    println!("Login:{}<pwd:{}",data.username,data.password);
-    RAPI::err("失败")
+    tracing::info!("登录请求");
+    RAPI::chenggon(login_service(data).await)
 }
-
-
-
+// pub async fn register(Json(data):Json<LoginRequest>) ->RAPI<(UserResponse,RefreshRequest)>
+// {
+//     tracing::info!("注册请求");
+//     RAPI::chenggon(login_service(data).await)
+// }

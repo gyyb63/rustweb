@@ -126,8 +126,33 @@
 // }
 
 use std::collections::HashMap;
-use sea_query::Iden;
-use crate::login::model::UserResponse;
+use crate::login::model::{LoginRequest, UserResponse,RefreshRequest};
+use crate::utils::jwt;
+
+
+pub async fn login_service(data:LoginRequest) ->(RefreshRequest,UserResponse)
+{
+    //TODO: 这里可以添加实际的登录逻辑，例如验证用户名和密码，生成 JWT 等
+    tracing::info!("登录请求");
+    let tmpjwt=jwt::encode_token("1234567",20).unwrap();
+    let jwtru=RefreshRequest{
+        token:tmpjwt
+    };
+    (jwtru,UserResponse{email:"12344".to_string(),username:"sdfsdf".to_string(),id:123})
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 pub async  fn chuli() ->HashMap<String,String>
 {

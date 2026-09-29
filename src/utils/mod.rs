@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use sea_orm::IntoActiveValue;
+pub mod jwt;
 
 #[derive(Deserialize,Serialize)]
 pub struct RAPI<T>

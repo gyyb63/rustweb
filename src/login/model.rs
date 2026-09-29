@@ -3,7 +3,6 @@
 //! 包含请求体、响应体和错误响应的结构体。
 
 use serde::{Deserialize, Serialize};
-
 /// 用户登录请求
 #[derive(Deserialize)]
 pub struct LoginRequest {
@@ -25,10 +24,10 @@ pub struct RegisterRequest {
 }
 
 /// Token 刷新请求
-#[derive(Deserialize)]
+#[derive(Deserialize,Serialize)]
 pub struct RefreshRequest {
     /// 刷新 Token
-    pub refresh_token: String,
+    pub token: String,
 }
 
 /// 认证成功响应
