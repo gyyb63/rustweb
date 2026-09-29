@@ -7,19 +7,25 @@ server:
   workers: 0  # 0 = 自动 (CPU 核心数)
 
 database:
-  url: "mysql://root:371727@127.0.0.1:3306/herb?charset=utf8mb4&timezone=UTC"
-  max_connections: 20
-  min_connections: 5
-  connect_timeout_sec: 10
-  idle_timeout_sec: 600
-  max_lifetime_sec: 1800
-  log_level: "debug"  # sqlx::query 日志级别
+  # url: "mysql://root:371727@127.0.0.1:3306/herb?charset=utf8mb4&timezone=UTC"
+  mysql:
+    username: "root"
+    password: "371727"
+    host: "127.0.0.1"
+    port: 3306
+    dbname: "herb"
+    max_connections: 20
+    min_connections: 5
+    connect_timeout_sec: 10
+    idle_timeout_sec: 600
+    max_lifetime_sec: 1800
+    log_level: "debug"  # sqlx::query 日志级别
 
 jwt:
   secret: "herb-mgmt-super-secret-key-change-in-production-min-32-chars"
   algorithm: "HS256"
   access_token_expire_minutes: 30
-  refresh_token_expire_minutes: 1800  # 30天
+  refresh_token_expire_minutes: 43200  # 30天
 
 security:
   login_max_failures: 5
@@ -35,5 +41,5 @@ cors:
   max_age_sec: 86400
 
 logging:
-  level: "info"
-  format: "json"
+  log_level: "info"
+  log_format: "test"
