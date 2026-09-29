@@ -1,4 +1,7 @@
+mod dbconfig;
+mod logconfig;
 mod serverConfig;
+mod jwtconfig;
 use config::{Config, Environment, File};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
@@ -6,18 +9,18 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
     pub server: serverConfig::ServerConfig,
-    // pub database: DatabaseConfig,
-    // pub jwt: JwtConfig,
+    pub database: dbconfig::DatabaseConfig,
+    pub jwt: jwtconfig::jwtConfig,
     // pub security: SecurityConfig,
     // pub cors: CorsConfig,
-    // pub logging: LoggingConfig,
+    pub logging: logconfig::LoggingConfig,
 }
 
 impl AppConfig {
     pub fn load() -> Result<Self, config::ConfigError> {
         let env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".into());
         let config_dir = std::env::var("CONFIG_DIR").unwrap_or_else(|_| ".".into());
-        
+
         Config::builder()
             .add_source(File::with_name(&format!("{}/config", config_dir)).required(true))
             .add_source(File::with_name(&format!("{}/config.{}", config_dir, env)).required(false))
@@ -25,7 +28,10 @@ impl AppConfig {
             .build()?
             .try_deserialize()
     }
-
+    pub fn getjwtconfig(&self)->&jwtconfig::jwtConfig
+    {
+        &self.jwt
+    }
     // pub fn mysql_url(&self) -> &str {
     //     &self.database.url
     // }
@@ -39,9 +45,8 @@ impl AppConfig {
     // }
 }
 
-pub static CONFIG: Lazy<AppConfig> = Lazy::new(|| {
-    AppConfig::load().expect("Failed to load config")
-});
+pub static CONFIG: Lazy<AppConfig> =
+    Lazy::new(|| AppConfig::load().expect("Failed to load config"));
 
 pub fn get_config() -> &'static AppConfig {
     &CONFIG
