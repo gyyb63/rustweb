@@ -36,7 +36,6 @@ pub async fn run() {
     };
 
     let app = Router::new()
-        .route("/", get(imagea1))
         .nest("/auth", login::routes(state.clone()))
         // 全局响应日志拦截器（请求方法/路径/状态码/耗时）
         .layer(middleware::from_fn(interceptors::response::request_logger))
@@ -52,8 +51,3 @@ pub async fn run() {
     axum::serve(listener, app).await.unwrap();
 }
 
-/// 根路径演示端点
-async fn imagea1() -> Rapi<Vec<UserResponse>> {
-    println!("你好，推出");
-    Rapi::chenggon(kaishi().await)
-}
