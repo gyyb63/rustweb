@@ -2,17 +2,17 @@
 //!
 //! 负责: 加载配置 → 初始化日志 → 连接数据库 → 构建应用状态与路由 → 启动 HTTP 服务。
 
+pub mod herb;
 pub mod interceptors;
 pub mod login;
 pub mod myconfig;
 mod utils;
 
-use axum::{middleware, routing::get, Router};
+use axum::{middleware, Router};
 use sea_orm::Database;
 
-use crate::login::model::UserResponse;
-use crate::login::service::kaishi;
-use crate::utils::{AppState, Rapi, TokenBlacklist};
+use crate::herb::routes as herb_routes;
+use crate::utils::{AppState, TokenBlacklist};
 
 /// 启动 HTTP 服务
 ///
@@ -37,6 +37,7 @@ pub async fn run() {
 
     let app = Router::new()
         .nest("/auth", login::routes(state.clone()))
+        .nest("/api/herb", herb_routes(state.clone()))
         // 全局响应日志拦截器（请求方法/路径/状态码/耗时）
         .layer(middleware::from_fn(interceptors::response::request_logger))
         .with_state(state);

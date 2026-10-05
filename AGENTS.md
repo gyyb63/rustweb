@@ -1,143 +1,102 @@
 # AGENTS.md - rustxm (中药材管理系统)
 
-## 项目概览
-- **架构**: Rust/Axum 后端 + Vue 3 前端（单仓双模块）
-- **后端**: Axum 0.8.9 + Sea-ORM 2.0.4 + SQLx (MySQL) + Tokio
-- **前端**: Vue 3.5 + Vite 8 + Pinia 4 + Element Plus + Vitest
-- **配置**: `config` crate (YAML) + `once_cell::sync::Lazy` 单例
-- **认证**: JWT (jsonwebtoken HS256) + bcrypt 密码哈希
-- **入口**: `src/main.rs` → `rustxm::run()` (在 `src/lib.rs`)
+## 项目构成
+单仓两块，**互相独立、无 workspace 统一编排**，需分别执行命令。
 
-## 关键命令
+| | 后端 | 前端 |
+|---|---|---|
+| 目录 | 仓库根 `src/` | `web/` |
+| 技术栈 | Axum 0.8.9 + Sea-ORM 2.0.4 + SQLx/MySQL + Tokio | Vue 3 + Vite + Pinia + Element Plus |
+| 入口 | `src/main.rs` → `rustxm::run()` (`src/lib.rs`) | `web/src/main.js` |
+| 端口 | 8080（`config.yml:server.port`，绑 `127.0.0.1`） | 5173 |
 
-### 后端
+## 命令
 ```bash
-cargo check          # 构建检查
-cargo run            # 运行 (需 MySQL 在 3306 可连接，默认端口 8080)
-cargo test           # 测试 (目前无 tests/ 目录)
-```
+# 后端（必须先有可连接的 MySQL，否则启动 panic）
+cargo check
+cargo run
+cargo test          # 当前无 tests/ 目录，等于空跑
 
-### 前端
-```bash
+# 前端
 cd web
-pnpm install         # 安装依赖
-pnpm dev             # 开发服务器 (Vite, 端口 5173)
-pnpm build           # 生产构建
-pnpm test            # 单元测试
-pnpm lint            # ESLint 检查
-pnpm format          # Prettier 格式化
+pnpm install
+pnpm dev            # Vite dev server
+pnpm build
+pnpm test           # vitest run（jsdom，setup: src/test/setup.js）
+pnpm test:watch
+pnpm lint           # eslint .
+pnpm format         # prettier --write .
 ```
 
-## 运行前提
-**MySQL 必须先启动并可连接**，否则 `cargo run` 会因数据库连接超时 panic：
+仓库**没有** CI 配置、**没有** `http/*.http` 测试文件、**没有** `opencode.json`、**没有** `tower`/`tower-http` 依赖（写测试时不要假设能用 `ServiceExt::oneshot`）。
+
+## 启动链路（`src/lib.rs::run`，唯一装配点）
 ```
-Failed to connect to database: Conn(SqlxError(PoolTimedOut))
+get_config() → logging.init() → Database::connect(mysql url) → AppState{db, token_blacklist}
+→ Router: nest("/auth", login::routes) + nest("/api/herb", herb::routes)
+→ layer(request_logger) → bind(host:port) → axum::serve
 ```
-检查: `mysql -h 127.0.0.1 -u root -p371727`
-建库并初始化: `mysql -h 127.0.0.1 -u root -p371727 < sql/user.sql && mysql ... < sql/herb.sql`
+- `Database::connect` 失败即 `panic`，没有降级或重试。
+- **全局只挂了 `request_logger`**。认证不是全局中间件，必须逐路由组显式挂载。
 
-## 配置加载 (src/myconfig/mod.rs)
-- 基础文件: `config.yml` (工作目录)
-- 环境覆盖: `config.{APP_ENV}.yml` (如 `config.production.yml`)
-- 环境变量: `APP__<SECTION>__<KEY>` (双下划线，如 `APP__DATABASE__MYSQL__PASSWORD`)
-- 优先级: base < env-file < env-vars
-- 访问: `myconfig::get_config()` 返回 `&'static AppConfig`
-- **注意**: `AppConfig` 中 `security`、`cors` 字段被注释未启用
+## ⚠️ 已验证存在的运行时缺陷（改 herb 前先读）
 
-## 当前代码状态
-- ✅ 数据库连接已启用 (`lib.rs` line 27-30)
-- ✅ 认证路由已挂载 (`/auth/*`)
-- ✅ 拦截器: 认证、权限 (RBAC)、响应日志
-- 📋 药材业务模块 (`src/herb/`) 为占位目录，未在 `lib.rs` 声明
+这三点均经源码/实测确认，**不要当成可用接口来联调**：
 
-## 后端模块结构
-```
-src/
-├── main.rs                      # 程序入口
-├── lib.rs                       # 库入口：配置/日志/DB/AppState/路由装配
-├── interceptors/                # 横切关注点
-│   ├── auth.rs                  # 认证拦截器 (Bearer+黑名单+解码)
-│   ├── permission.rs            # 权限拦截器 (RBAC, 读 JWT Claims)
-│   ├── error.rs                 # 统一错误 ApiError + IntoResponse
-│   └── response.rs              # 响应日志拦截器
-├── myconfig/                    # 配置管理
-│   ├── mod.rs                   # AppConfig + 单例 + get_config()
-│   ├── server_config.rs         # ServerConfig (私有字段，用 get_host/get_port)
-│   ├── dbconfig.rs              # DatabaseConfig/MysqlConfig
-│   ├── jwtconfig.rs             # JwtConfig
-│   └── logconfig.rs             # LoggingConfig + init()
-├── login/                       # 认证模块 (/auth 前缀)
-│   ├── mod.rs                   # routes() 三组路由+拦截器挂载
-│   ├── model.rs                 # DTO (LoginRequest, AuthResponse 等)
-│   ├── entity.rs                # Sea-ORM 实体 (sys_user/sys_role/sys_user_role)
-│   ├── repository.rs            # UserRepository (查询+角色联查)
-│   ├── service.rs               # 登录/刷新/登出业务 (bcrypt+JWT)
-│   └── handler.rs               # 5 个 handler
-└── utils/                       # 私有工具模块
-    ├── mod.rs                   # Rapi<T> 统一响应、TokenBlacklist、AppState
-    └── jwt.rs                   # Claims/TokenType/encode/decode
-```
+1. **herb 全部写接口必然 500**。`src/herb/*/mod.rs` 只挂了 `permission_middleware`，从未挂 `auth_middleware`（`grep auth_middleware src/herb` 无结果）。而 `permission_middleware` 与 handler 都要求 `Extension<AuthUser>`，该扩展只有 `auth_middleware` 会写入。axum 对缺失扩展的拒绝是 `#[status = INTERNAL_SERVER_ERROR]` + 纯文本 body `"Missing request extension"`（见 axum-0.8.9 `src/extract/rejection.rs:42`），**绕过 `{code,msg,data}` 统一信封**。
+   正确挂法见 `login/mod.rs`：先挂内层 permission，再挂外层 auth（洋葱模型，实际执行 auth → permission → handler）。
 
-## 认证路由 (挂载在 `/auth`)
-| 方法 | 路径 | 拦截器 | 说明 |
-|------|------|--------|------|
-| POST | /login | 全局日志 | 登录，返回 access+refresh token |
-| POST | /refresh | 全局日志 | 刷新 access token (校验类型/黑名单/用户状态) |
-| POST | /logout | 认证+全局日志 | 登出 (令牌入内存黑名单) |
-| GET  | /me | 认证+全局日志 | 当前用户信息 |
-| GET  | /admin-only | 认证+权限(admin)+全局日志 | RBAC 演示端点 |
+2. **herb 全部列表接口必然 400**。`common::PageParams` 被 `#[serde(flatten)]` 内嵌进各 `*QueryParams`，而 axum `Query` 走 `serde_urlencoded`，不支持 flatten。实测：
+   `GET /api/herb/origin?page=2&page_size=5` → `400 Failed to deserialize query string: invalid type: string "2", expected u64`
+   影响 `origin` / `category` / `material` / `origin-material` 四个列表接口。修法：把 `page`/`page_size` 摊平为 DTO 的直接字段，不用嵌套结构体。
 
-## HTTP 测试文件
-- `http/auth_test.http` - VS Code REST Client，**端口写死 8000**
-- `http/login.http` - 简单版
-- **实际后端端口: 8080** (见 `config.yml:server.port`)
+3. **前端调不到 herb 接口**。`web/vite.config.js` 的 `server.proxy` 只代理了 `'/auth'` → `127.0.0.1:8080`，`/api/herb` 未代理；`web/src/api/request.js` 的 `baseURL` 取 `VITE_API_BASE_URL || ''`（默认同源）。dev 下 herb 请求会 404。
 
-## 常见坑
-1. **端口不匹配** - 后端 8080，测试文件用 8000，前端 Vite 5173
-2. **数据库未启动** - 服务启动即连 DB，失败直接 panic
-3. **Axum 版本锁定** - `axum = "=0.8.9"` (避免 breaking changes)
-4. **字段私有** - `ServerConfig` 用 `get_host()`/`get_port()` 访问
-5. **环境变量格式** - 必须用双下划线 `APP__SECTION__KEY`，单下划线不生效
-6. **config.yml 含明文密码** - 注意勿提交公开仓库
-7. **内存黑名单** - 重启清空，登出令牌失效需重新登录
+## 本仓库特有的约定（与默认不同，容易写错）
 
-## 环境变量示例
-```bash
-# 覆盖数据库连接
-APP__DATABASE__MYSQL__PASSWORD="newpass" cargo run
+- **成功响应构造叫 `Rapi::chenggon`（拼音）**，没有 `Rapi::success`。错误用 `Rapi::err` / `Rapi::err_with_code`。
+- 统一信封 `{code, msg, data}`，且 **HTTP 状态码与 `code` 一致**。
+- handler 一律返回 `Result<Rapi<T>, ApiError>`；`ApiError: From<sea_orm::DbErr>` 已自动把 DB 错误收敛为 500，业务层通常直接 `?` 即可。
+- 错误枚举固定 `BadRequest/Unauthorized/Forbidden/NotFound/Internal`（400/401/403/404/500），新增错误类型需同时改 `code()` 与 `IntoResponse`。
+- 业务模块统一分层：`entity.rs` / `repository.rs` / `model.rs` / `service.rs` / `handler.rs` / `mod.rs`（`mod.rs` 只做路由聚合，是模块对外唯一入口）。
+- 注释与文档注释**一律中文**，模块/结构体/公共方法都要写。
+- 库表驼峰列必须显式标注，否则 Sea-ORM 映射不上：
+  `#[sea_orm(column_name = "userId")] pub user_id: i32`
+  （对照 `login/entity.rs` 的 `sys_user_role`、`sys_role.roleCode`）
+- 实体可空列要声明成 `Option<T>`，否则库中 NULL 会触发 `Missing value for column`。
+- 权限用 `PermissionPolicy(&'static str)` + `middleware::from_fn_with_state`，策略值取角色编码或权限编码；放行条件是 `permissions` 含 `*` **或** roles 命中 **或** permissions 命中。
+- 权限数据在登录时写入 JWT Claims，请求期不查库。
 
-# 切换环境配置文件
-APP_ENV=production CONFIG_DIR=/etc/myapp cargo run
+## 配置（`src/myconfig/`）
+- 分层：`config.yml` < `config.{APP_ENV}.yml` < 环境变量。
+- **环境变量前缀与路径用双下划线**：`APP__SERVER__PORT`、`APP__DATABASE__MYSQL__PASSWORD`。写成单下划线（`APP_SERVER__PORT`）**静默失效**，不报错。
+- `APP_ENV` 默认 `development`；`CONFIG_DIR` 默认 `.`（配置文件必须相对工作目录）。
+- `config.yml` 里 `security`、`cors` 两节**未接入** `AppConfig`（字段被注释），改这两节不会有任何效果。
+- 各子配置字段私有，只能经 `get_host()` / `get_port()` / `get_secret()` / `get_expire_minutes()` 等访问器读。
+- `config.yml` 含明文数据库密码与默认 JWT secret，勿外传。
 
-# 修改日志格式为 JSON
-APP__LOGGING__LOG_FORMAT=json cargo run
-```
+## 认证现状
+`/auth` 已可用：login / refresh / logout / me / admin-only。
+- 种子账号密码统一 `123456`（bcrypt cost=12），见 `sql/user.sql`。
+- `admin` 角色 `permissions='*'`；`herb_manager` 角色持有 `herb:manage,category:manage,origin:manage`，是 herb 写接口权限策略的来源。
+- **黑名单是内存实现**（`Arc<RwLock<HashSet<String>>>`），重启即清空，登出失效；无 refresh 轮换。
+- 遗留演示代码与拼音命名仍在 `lib.rs::imagea1`、`service::{kaishi, chuli}`、`utils::mod::Rapi::chenggon`（后者已被全量使用，改名影响面大）。
 
-## 前端关键点
-- **路由守卫**: `web/src/router/index.js` - 登录态恢复、角色校验、重定向
-- **状态管理**: `web/src/stores/auth.js` - Pinia store，含 `fetchMe()` 恢复登录态
-- **API 请求**: `web/src/api/` - axios 封装，自动携带 token
-- **组件懒加载**: 路由级代码分割
+## 数据库
+- 建表 + 种子数据：`sql/user.sql`（`sys_user`/`sys_role`/`sys_user_role`）、`sql/herb.sql`（`herb_origin`/`herb_category`/`herb_material`/`herb_origin_material`）。两脚本内均已含 `use herb`。
+- 全库采用**逻辑外键**，无物理 `FOREIGN KEY`；关联完整性由应用层校验。
+- 手动执行：`mysql -h 127.0.0.1 -u root -p371727 < sql/herb.sql`
+- `herb_category.parent_id` 为自关联（`0` = 顶级），层级上限 4 级，`service.rs` 内有深度与循环检测。
 
-## 待实现/已知 TODO
-- Redis 替代内存 Token 黑名单 (logout, auth_middleware)
-- 启用完整配置结构体 (security, cors)
-- 后端测试用例 (目前无 tests/ 目录)
-- 药材业务模块 (档案、分类、产地、库存、入出库)
-- 权限系统增强 (资源级授权、权限缓存)
-- 统一错误响应格式与 `apifox-openapi.json` 契约
-
-## 关键文件速查
-| 文件 | 作用 |
-|------|------|
-| `src/lib.rs` | `run()` 服务装配启动 |
-| `src/myconfig/mod.rs` | `AppConfig`/`CONFIG`/`get_config()` |
-| `src/utils/mod.rs` | `Rapi<T>`/`TokenBlacklist`/`AppState` |
-| `src/utils/jwt.rs` | `Claims`/`TokenType`/`encode_token`/`decode_token` |
-| `src/interceptors/error.rs` | `ApiError` 统一错误 |
-| `src/interceptors/auth.rs` | `AuthUser`/`auth_middleware` |
-| `src/interceptors/permission.rs` | `PermissionPolicy`/`permission_middleware` |
-| `src/login/mod.rs` | `/auth` 路由聚合 |
-| `src/login/service.rs` | `login_service`/`refresh_service`/`logout_service` |
-| `sql/user.sql` | 用户/角色表建表+种子数据 (密码均 123456) |
-| `sql/herb.sql` | 药材/分类/产地表建表+种子数据 |
+## 关键符号速查（按文件定位，勿依赖行号）
+| 位置 | 符号 |
+|---|---|
+| `src/lib.rs` | `run()` 服务装配 |
+| `src/utils/mod.rs` | `Rapi<T>`(`chenggon`/`err`/`err_with_code`)、`TokenBlacklist`、`AppState` |
+| `src/utils/jwt.rs` | `Claims`、`TokenType`、`encode_token`、`decode_token` |
+| `src/myconfig/mod.rs` | `AppConfig`、`CONFIG`、`get_config()` |
+| `src/interceptors/error.rs` | `ApiError`（`code()`/`msg()`/`to_raphi()`/`From<DbErr>`） |
+| `src/interceptors/auth.rs` | `AuthUser`、`extract_bearer_token`、`auth_middleware` |
+| `src/interceptors/permission.rs` | `PermissionPolicy`、`permission_middleware` |
+| `src/login/mod.rs` | `routes()` 三组路由（公开/受保护/权限）—— 权限+认证叠加的正确范例 |
+| `src/herb/common.rs` | `PageParams`、`PageResponse`、`IdPath` |
