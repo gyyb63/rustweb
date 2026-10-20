@@ -1,10 +1,9 @@
 //! 品种 HTTP 处理器
 
 use axum::{Extension, Json, extract::{Path, Query, State}};
-use crate::interceptors::{ApiError, AuthUser};
-use crate::herb::herb_material::{model::*, service::MaterialService};
-use crate::utils::{AppState, Rapi};
-use crate::herb::common::IdPath;
+use crate::middleware::AuthUser;
+use crate::modules::herb::material::{model::*, service::MaterialService};
+use crate::shared::{ApiError, AppState, IdPath, Rapi};
 
 /// POST /api/herb/material - 创建品种
 pub async fn create_material(
@@ -47,7 +46,7 @@ pub async fn get_material(
 pub async fn list_material(
     State(state): State<AppState>,
     Query(params): Query<MaterialQueryParams>,
-) -> Result<Rapi<crate::herb::common::PageResponse<MaterialResponse>>, ApiError> {
+) -> Result<Rapi<crate::shared::PageResponse<MaterialResponse>>, ApiError> {
     Ok(Rapi::chenggon(MaterialService::list(&state.db, params).await?))
 }
 

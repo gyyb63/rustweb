@@ -1,7 +1,7 @@
 //! 品种 DTO
 
 use serde::{Deserialize, Serialize};
-use crate::herb::common::PageParams;
+use crate::shared::pagination::{default_page, default_page_size, PageParams};
 
 /// 创建品种请求
 #[derive(Debug, Deserialize)]
@@ -30,16 +30,32 @@ pub struct UpdateMaterialRequest {
 }
 
 /// 品种查询参数
+///
+/// 分页字段直接平铺，避免 `#[serde(flatten)]`（axum Query 不支持）。
 #[derive(Debug, Deserialize)]
 pub struct MaterialQueryParams {
-    #[serde(flatten)]
-    pub page: PageParams,
+    /// 页码 (从 1 开始)
+    #[serde(default = "default_page")]
+    pub page: u64,
+    /// 每页条数
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
     /// 分类 ID 筛选
     pub category_id: Option<i32>,
     /// 状态筛选
     pub status: Option<i32>,
     /// 关键词搜索 (名称/编码)
     pub keyword: Option<String>,
+}
+
+impl MaterialQueryParams {
+    /// 转换为通用分页参数
+    pub fn page_params(&self) -> PageParams {
+        PageParams {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// 品种响应 (含关联产地)
@@ -55,11 +71,11 @@ pub struct MaterialResponse {
     pub update_time: String,
     /// 关联的产地列表
     #[serde(default)]
-    pub origins: Vec<crate::herb::herb_origin::model::OriginOptionResponse>,
+    pub origins: Vec<crate::modules::herb::origin::model::OriginOptionResponse>,
 }
 
-impl From<crate::herb::herb_material::entity::Model> for MaterialResponse {
-    fn from(m: crate::herb::herb_material::entity::Model) -> Self {
+impl From<crate::modules::herb::material::entity::Model> for MaterialResponse {
+    fn from(m: crate::modules::herb::material::entity::Model) -> Self {
         Self {
             id: m.id,
             material_code: m.material_code,
@@ -83,8 +99,8 @@ pub struct MaterialOptionResponse {
     pub category_id: i32,
 }
 
-impl From<crate::herb::herb_material::entity::Model> for MaterialOptionResponse {
-    fn from(m: crate::herb::herb_material::entity::Model) -> Self {
+impl From<crate::modules::herb::material::entity::Model> for MaterialOptionResponse {
+    fn from(m: crate::modules::herb::material::entity::Model) -> Self {
         Self {
             id: m.id,
             material_code: m.material_code,

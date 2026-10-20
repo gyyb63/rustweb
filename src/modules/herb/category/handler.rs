@@ -1,10 +1,9 @@
 //! 分类 HTTP 处理器
 
 use axum::{Extension, Json, extract::{Path, Query, State}};
-use crate::interceptors::{ApiError, AuthUser};
-use crate::herb::herb_category::{model::*, service::CategoryService};
-use crate::utils::{AppState, Rapi};
-use crate::herb::common::IdPath;
+use crate::middleware::AuthUser;
+use crate::modules::herb::category::{model::*, service::CategoryService};
+use crate::shared::{ApiError, AppState, IdPath, Rapi};
 
 /// POST /api/herb/category - 创建分类
 pub async fn create_category(
@@ -47,7 +46,7 @@ pub async fn get_category(
 pub async fn list_category(
     State(state): State<AppState>,
     Query(params): Query<CategoryQueryParams>,
-) -> Result<Rapi<crate::herb::common::PageResponse<CategoryResponse>>, ApiError> {
+) -> Result<Rapi<crate::shared::PageResponse<CategoryResponse>>, ApiError> {
     Ok(Rapi::chenggon(CategoryService::list(&state.db, params).await?))
 }
 
@@ -70,7 +69,7 @@ pub async fn update_category_sort(
     State(state): State<AppState>,
     Extension(_user): Extension<AuthUser>,
     Path(IdPath { id }): Path<IdPath>,
-    Json(data): Json<crate::herb::common::SortUpdateRequest>,
+    Json(data): Json<crate::shared::SortUpdateRequest>,
 ) -> Result<Rapi<CategoryResponse>, ApiError> {
     Ok(Rapi::chenggon(CategoryService::update_sort(&state.db, id, data.sort).await?))
 }

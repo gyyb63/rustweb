@@ -1,7 +1,7 @@
 //! 产地数据访问层
 
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ExprTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
-use crate::herb::herb_origin::entity::{self, Entity as OriginEntity};
+use crate::modules::herb::origin::entity::{self, Entity as OriginEntity};
 
 pub struct OriginRepository;
 

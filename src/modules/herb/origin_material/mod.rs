@@ -1,18 +1,21 @@
 //! 产地-品种关联模块
 
 pub mod entity;
-pub mod repository;
-pub mod model;
-pub mod service;
 pub mod handler;
+pub mod model;
+pub mod repository;
+pub mod service;
 
-use axum::{middleware, routing::{get, post, delete}, Router};
-use crate::interceptors::permission::{permission_middleware, PermissionPolicy};
-use crate::utils::AppState;
+use axum::{middleware, routing::{delete, get, post}, Router};
+use crate::middleware::{auth_middleware, permission_middleware, PermissionPolicy};
+use crate::shared::AppState;
 
 /// 聚合关联路由
+/// - 公开: 查询
+/// - 写操作: 认证 + `herb:manage` 权限
 pub fn routes(state: AppState) -> Router<AppState> {
     let manage_policy = PermissionPolicy("herb:manage");
+    let blacklist = state.token_blacklist.clone();
 
     // 公开查询路由
     let public = Router::new()
@@ -20,13 +23,14 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/origin-material/origin/{id}", get(handler::get_materials_by_origin))
         .route("/origin-material/material/{id}", get(handler::get_origins_by_material));
 
-    // 需权限的写操作路由
+    // 写操作路由: 洋葱模型，auth 在外、permission 在内
     let protected = Router::new()
         .route("/origin-material", post(handler::create_origin_material))
         .route("/origin-material/batch", post(handler::batch_link_origin_material))
         .route("/origin-material/batch-unlink", post(handler::batch_unlink_origin_material))
         .route("/origin-material", delete(handler::delete_origin_material))
-        .route_layer(middleware::from_fn_with_state(manage_policy, permission_middleware));
+        .route_layer(middleware::from_fn_with_state(manage_policy, permission_middleware))
+        .route_layer(middleware::from_fn_with_state(blacklist, auth_middleware));
 
     public.merge(protected).with_state(state)
 }

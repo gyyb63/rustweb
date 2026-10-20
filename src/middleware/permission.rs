@@ -1,15 +1,16 @@
-//! 请求侧·权限拦截器
+//! 请求侧·权限中间件
 //!
 //! 在已通过认证的受保护路由上做权限校验（RBAC）：
 //! 权限数据（roles/permissions）在登录时写入 JWT Claims，
-//! 本拦截器只读取 Claims（请求期不查库），保证无状态与低延迟。
+//! 本中间件只读取 Claims（请求期不查库），保证无状态与低延迟。
 
 use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Extension;
 
-use crate::interceptors::{ApiError, AuthUser};
+use crate::middleware::AuthUser;
+use crate::shared::ApiError;
 
 /// 权限策略
 ///
@@ -19,7 +20,7 @@ use crate::interceptors::{ApiError, AuthUser};
 pub struct PermissionPolicy(pub &'static str);
 
 /// 判断当前用户是否满足权限策略
-/// - user: 由认证拦截器注入的当前用户
+/// - user: 由认证中间件注入的当前用户
 /// - policy: 所需角色名或权限编码
 /// - 返回: 满足任一条件即放行
 ///   1. permissions 含 "*"（超管全量权限）
@@ -31,13 +32,13 @@ fn authorized(user: &AuthUser, policy: &str) -> bool {
         || user.permissions.iter().any(|p| p == policy)
 }
 
-/// 权限拦截器（请求侧）
+/// 权限中间件（请求侧）
 ///
 /// 放行条件: 用户 permissions 含 "*"（超管）|| 角色列表含策略 || 权限列表含策略；
 /// 否则返回 403「权限不足」。
 ///
 /// - policy: 通过 `from_fn_with_state` 传入的权限策略
-/// - user: 由认证拦截器注入的当前用户（本拦截器必须挂在认证层内侧，
+/// - user: 由认证中间件注入的当前用户（本中间件必须挂在认证层内侧，
 ///   否则 Extension 提取失败）
 /// - req: 原始请求
 /// - next: 下游处理器

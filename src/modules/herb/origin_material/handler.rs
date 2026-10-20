@@ -1,10 +1,9 @@
 //! 产地-品种关联 HTTP 处理器
 
 use axum::{Extension, Json, extract::{Path, Query, State}};
-use crate::interceptors::{ApiError, AuthUser};
-use crate::herb::herb_origin_material::{model::*, service::OriginMaterialService};
-use crate::utils::{AppState, Rapi};
-use crate::herb::common::IdPath;
+use crate::middleware::AuthUser;
+use crate::modules::herb::origin_material::{model::*, service::OriginMaterialService};
+use crate::shared::{ApiError, AppState, IdPath, Rapi};
 
 /// POST /api/herb/origin-material - 创建单条关联
 pub async fn create_origin_material(
@@ -48,11 +47,11 @@ pub async fn delete_origin_material(
 pub async fn list_origin_material(
     State(state): State<AppState>,
     Query(params): Query<OriginMaterialQueryParams>,
-) -> Result<Rapi<crate::herb::common::PageResponse<OriginMaterialResponse>>, ApiError> {
+) -> Result<Rapi<crate::shared::PageResponse<OriginMaterialResponse>>, ApiError> {
     let resp = if let Some(oid) = params.origin_id {
-        OriginMaterialService::list_by_origin(&state.db, oid, params.page.page, params.page.page_size).await?
+        OriginMaterialService::list_by_origin(&state.db, oid, params.page, params.page_size).await?
     } else if let Some(mid) = params.material_id {
-        OriginMaterialService::list_by_material(&state.db, mid, params.page.page, params.page.page_size).await?
+        OriginMaterialService::list_by_material(&state.db, mid, params.page, params.page_size).await?
     } else {
         return Err(ApiError::BadRequest("必须指定 origin_id 或 material_id".to_string()));
     };

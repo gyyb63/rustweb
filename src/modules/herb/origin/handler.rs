@@ -1,10 +1,9 @@
 //! 产地 HTTP 处理器
 
 use axum::{Extension, Json, extract::{Path, Query, State}};
-use crate::interceptors::{ApiError, AuthUser};
-use crate::herb::herb_origin::{model::*, service::OriginService};
-use crate::utils::{AppState, Rapi};
-use crate::herb::common::IdPath;
+use crate::middleware::AuthUser;
+use crate::modules::herb::origin::{model::*, service::OriginService};
+use crate::shared::{ApiError, AppState, IdPath, Rapi};
 
 /// POST /api/herb/origin - 创建产地
 pub async fn create_origin(
@@ -47,7 +46,7 @@ pub async fn get_origin(
 pub async fn list_origin(
     State(state): State<AppState>,
     Query(params): Query<OriginQueryParams>,
-) -> Result<Rapi<crate::herb::common::PageResponse<OriginResponse>>, ApiError> {
+) -> Result<Rapi<crate::shared::PageResponse<OriginResponse>>, ApiError> {
     Ok(Rapi::chenggon(OriginService::list(&state.db, params).await?))
 }
 

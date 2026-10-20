@@ -1,7 +1,7 @@
 //! 分类数据访问层
 
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ExprTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
-use crate::herb::herb_category::entity::{self, Entity as CategoryEntity};
+use crate::modules::herb::category::entity::{self, Entity as CategoryEntity};
 
 pub struct CategoryRepository;
 

@@ -1,7 +1,7 @@
 //! 产地 DTO
 
 use serde::{Deserialize, Serialize};
-use crate::herb::common::PageParams;
+use crate::shared::pagination::{default_page, default_page_size, PageParams};
 
 /// 创建产地请求
 #[derive(Debug, Deserialize)]
@@ -34,14 +34,30 @@ pub struct UpdateOriginRequest {
 }
 
 /// 产地查询参数
+///
+/// 分页字段直接平铺，避免 `#[serde(flatten)]`（axum Query 不支持）。
 #[derive(Debug, Deserialize)]
 pub struct OriginQueryParams {
-    #[serde(flatten)]
-    pub page: PageParams,
+    /// 页码 (从 1 开始)
+    #[serde(default = "default_page")]
+    pub page: u64,
+    /// 每页条数
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
     /// 省份模糊搜索
     pub province: Option<String>,
     /// 关键词搜索 (名称/编码)
     pub keyword: Option<String>,
+}
+
+impl OriginQueryParams {
+    /// 转换为通用分页参数
+    pub fn page_params(&self) -> PageParams {
+        PageParams {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// 产地响应
@@ -59,8 +75,8 @@ pub struct OriginResponse {
     pub update_time: String,
 }
 
-impl From<crate::herb::herb_origin::entity::Model> for OriginResponse {
-    fn from(m: crate::herb::herb_origin::entity::Model) -> Self {
+impl From<crate::modules::herb::origin::entity::Model> for OriginResponse {
+    fn from(m: crate::modules::herb::origin::entity::Model) -> Self {
         Self {
             id: m.id,
             origin_code: m.origin_code,
@@ -84,8 +100,8 @@ pub struct OriginOptionResponse {
     pub origin_name: String,
 }
 
-impl From<crate::herb::herb_origin::entity::Model> for OriginOptionResponse {
-    fn from(m: crate::herb::herb_origin::entity::Model) -> Self {
+impl From<crate::modules::herb::origin::entity::Model> for OriginOptionResponse {
+    fn from(m: crate::modules::herb::origin::entity::Model) -> Self {
         Self {
             id: m.id,
             origin_code: m.origin_code,

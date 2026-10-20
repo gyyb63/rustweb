@@ -1,17 +1,17 @@
 //! 认证业务逻辑层（Service）
 //!
 //! 处理登录认证（bcrypt 密码校验）、令牌签发/刷新与登出等核心业务用例。
-//! 约定: 本层负责业务语义，数据库错误统一映射为 ApiError（见 interceptors::error）。
+//! 约定: 本层负责业务语义，数据库错误统一映射为 ApiError（见 shared::error）。
 
 use std::collections::HashMap;
 
 use sea_orm::DatabaseConnection;
 
-use crate::interceptors::ApiError;
-use crate::login::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
-use crate::login::repository::UserRepository;
-use crate::myconfig::get_config;
-use crate::utils::{jwt, jwt::TokenType, TokenBlacklist};
+use crate::shared::ApiError;
+use crate::modules::auth::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
+use crate::modules::auth::repository::UserRepository;
+use crate::config::get_config;
+use crate::shared::{jwt, jwt::TokenType, TokenBlacklist};
 
 /// 登录业务用例
 /// - db: 数据库连接
@@ -85,7 +85,7 @@ pub async fn login_service(
         access_token,
         refresh_token,
         token_type: "Bearer".to_string(),
-        expires_in: get_config().getjwtconfig().get_expire_minutes() * 60,
+        expires_in: get_config().get_jwt_config().get_expire_minutes() * 60,
         user: UserResponse {
             id: user.id,
             username: user.username,
@@ -110,7 +110,7 @@ pub async fn refresh_service(
     data: RefreshRequest,
 ) -> Result<AuthResponse, ApiError> {
     // 1) 解析并验证 refresh 令牌（过期与无效区分提示）
-    let secret = get_config().getjwtconfig().get_secret().clone();
+    let secret = get_config().get_jwt_config().get_secret().clone();
     let claims = match jwt::decode_token(&data.token, secret.as_bytes()) {
         Ok(c) => c,
         Err(e) => {
@@ -170,7 +170,7 @@ pub async fn refresh_service(
         access_token,
         refresh_token,
         token_type: "Bearer".to_string(),
-        expires_in: get_config().getjwtconfig().get_expire_minutes() * 60,
+        expires_in: get_config().get_jwt_config().get_expire_minutes() * 60,
     })
 }
 
@@ -180,9 +180,9 @@ pub async fn refresh_service(
 /// - 返回: 成功返回 ()；令牌为非法 JWT 格式时返回 400
 ///
 /// 说明: 令牌必须为可解析的合法 JWT（允许已过期）才加入黑名单，
-///       防止垃圾数据灌入内存集合；登出后该令牌在认证拦截器/刷新接口中被拒绝。
+///       防止垃圾数据灌入内存集合；登出后该令牌在认证中间件/刷新接口中被拒绝。
 pub async fn logout_service(blacklist: &TokenBlacklist, data: RefreshRequest) -> Result<(), ApiError> {
-    let secret = get_config().getjwtconfig().get_secret().clone();
+    let secret = get_config().get_jwt_config().get_secret().clone();
     match jwt::decode_token(&data.token, secret.as_bytes()) {
         Ok(_) => {}
         Err(e) => {

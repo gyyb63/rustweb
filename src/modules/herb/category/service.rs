@@ -1,8 +1,8 @@
 //! 分类业务逻辑层
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
-use crate::interceptors::ApiError;
-use crate::herb::herb_category::{entity, repository::CategoryRepository, model::*};
+use crate::shared::ApiError;
+use crate::modules::herb::category::{entity, repository::CategoryRepository, model::*};
 use std::collections::HashMap;
 
 pub struct CategoryService;
@@ -143,11 +143,11 @@ impl CategoryService {
     pub async fn list(
         db: &DatabaseConnection,
         params: CategoryQueryParams,
-    ) -> Result<crate::herb::common::PageResponse<CategoryResponse>, ApiError> {
+    ) -> Result<crate::shared::PageResponse<CategoryResponse>, ApiError> {
         let (items, total) = CategoryRepository::find_page(
             db,
-            params.page.page,
-            params.page.page_size.min(100),
+            params.page,
+            params.page_size.min(100),
             params.parent_id,
             params.status,
             params.keyword.as_deref(),
@@ -161,7 +161,7 @@ impl CategoryService {
             list.push(resp);
         }
 
-        Ok(crate::herb::common::PageResponse::new(list, total, params.page))
+        Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 
     /// 获取全量树形结构 (仅启用状态)

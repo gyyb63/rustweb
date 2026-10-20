@@ -1,4 +1,4 @@
-//! 请求侧·认证拦截器
+//! 请求侧·认证中间件
 //!
 //! 在受保护路由上验证访问令牌（JWT）：
 //! 提取 Bearer → 黑名单检查 → 解码验签（区分过期/无效）→ 类型校验 → 注入 AuthUser。
@@ -8,12 +8,11 @@ use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use crate::interceptors::ApiError;
-use crate::utils::{jwt, TokenBlacklist};
+use crate::shared::{jwt, ApiError, TokenBlacklist};
 
 /// 认证通过后的当前用户信息
 ///
-/// 由认证拦截器注入请求扩展（Extension），供下游权限拦截器与 handler 提取。
+/// 由认证中间件注入请求扩展（Extension），供下游权限中间件与 handler 提取。
 #[derive(Clone, Debug)]
 pub struct AuthUser {
     /// 用户 id
@@ -45,7 +44,7 @@ pub fn extract_bearer_token(headers: &axum::http::HeaderMap) -> Result<String, A
     }
 }
 
-/// 认证拦截器（请求侧）
+/// 认证中间件（请求侧）
 ///
 /// 处理流程:
 /// 1. 提取 Bearer 令牌，缺失/格式错误 → 401
@@ -56,7 +55,7 @@ pub fn extract_bearer_token(headers: &axum::http::HeaderMap) -> Result<String, A
 ///
 /// - blacklist: 通过 `from_fn_with_state` 传入的令牌黑名单（与登出处理共享同一份实例）
 /// - req: 原始请求（可修改，用于注入扩展）
-/// - next: 下游处理器（权限拦截器或 handler）
+/// - next: 下游处理器（权限中间件或 handler）
 /// - 返回: 下游处理后构造的响应
 pub async fn auth_middleware(
     State(blacklist): State<TokenBlacklist>,
@@ -75,7 +74,7 @@ pub async fn auth_middleware(
     }
 
     // 3) 解码验签（含过期校验，leeway 已置 0）
-    let secret = crate::myconfig::get_config().getjwtconfig().get_secret().clone();
+    let secret = crate::config::get_config().get_jwt_config().get_secret().clone();
     let claims = match jwt::decode_token(&token, secret.as_bytes()) {
         Ok(c) => c,
         Err(e) => {

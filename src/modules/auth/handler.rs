@@ -7,11 +7,11 @@
 use axum::extract::State;
 use axum::{Extension, Json};
 
-use crate::interceptors::{ApiError, AuthUser};
-use crate::login::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
-use crate::login::repository::UserRepository;
-use crate::login::service::{login_service, logout_service, refresh_service};
-use crate::utils::{AppState, Rapi};
+use crate::middleware::AuthUser;
+use crate::modules::auth::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
+use crate::modules::auth::repository::UserRepository;
+use crate::modules::auth::service::{login_service, logout_service, refresh_service};
+use crate::shared::{ApiError, AppState, Rapi};
 
 /// POST /auth/login 登录接口（公开）
 /// - 参数: 用户名与密码（JSON 请求体）
@@ -35,7 +35,7 @@ pub async fn refresh(
     ))
 }
 
-/// POST /auth/logout 登出接口（受认证拦截器保护）
+/// POST /auth/logout 登出接口（受认证中间件保护）
 /// - 参数: 待注销的令牌（JSON 请求体）
 /// - 返回: 成功时 Rapi<()>；此后该令牌无法再通过认证
 pub async fn logout(
@@ -46,8 +46,8 @@ pub async fn logout(
     Ok(Rapi::chenggon(()))
 }
 
-/// GET /auth/me 当前用户信息接口（受认证拦截器保护）
-/// - user: 由认证拦截器注入的当前登录用户（Extension）
+/// GET /auth/me 当前用户信息接口（受认证中间件保护）
+/// - user: 由认证中间件注入的当前登录用户（Extension）
 /// - 返回: 用户信息（含角色；邮箱从数据库补齐）
 pub async fn me(
     State(state): State<AppState>,
@@ -65,8 +65,8 @@ pub async fn me(
     }))
 }
 
-/// GET /auth/admin-only 权限验证演示接口（受认证 + 权限拦截器保护）
-/// - user: 由认证拦截器注入的当前登录用户
+/// GET /auth/admin-only 权限验证演示接口（受认证 + 权限中间件保护）
+/// - user: 由认证中间件注入的当前登录用户
 /// - 返回: 仅 admin 角色（或拥有 "*" 权限）可访问
 pub async fn admin_only(Extension(user): Extension<AuthUser>) -> Result<Rapi<String>, ApiError> {
     Ok(Rapi::chenggon(format!(

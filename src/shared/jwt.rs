@@ -1,13 +1,13 @@
 //! JWT 工具模块：提供 Token 签发与解析验证功能
 //!
 //! 使用 jsonwebtoken 库，算法 HS256（对称加密）。
-//! - access token: 用于接口认证与权限校验（拦截器读取 Claims）
+//! - access token: 用于接口认证与权限校验（中间件读取 Claims）
 //! - refresh token: 仅用于换取新的令牌对
 
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 
-use crate::myconfig::get_config;
+use crate::config::get_config;
 
 /// JWT 载荷结构体（Claims）
 ///
@@ -51,7 +51,7 @@ impl TokenType {
     /// 返回该类型令牌的过期时间
     /// - 返回: 有效期（分钟），取值来自全局 JWT 配置
     fn expire_minutes(&self) -> i64 {
-        let config = get_config().getjwtconfig();
+        let config = get_config().get_jwt_config();
         match self {
             TokenType::Access => config.get_expire_minutes(),
             TokenType::Refresh => config.get_refresh_expire_minutes(),
@@ -83,7 +83,7 @@ pub fn encode_token(
     typ: TokenType,
 ) -> Result<String, jsonwebtoken::errors::Error> {
     let now = chrono::Utc::now();
-    let config = get_config().getjwtconfig();
+    let config = get_config().get_jwt_config();
 
     let claims = Claims {
         sub: input.user_id,
@@ -112,7 +112,7 @@ pub fn decode_token(token: &str, secret: &[u8]) -> Result<Claims, jsonwebtoken::
     // 载荷中不携带 aud，关闭受众校验避免误判
     validation.validate_aud = false;
     // jsonwebtoken 默认 leeway 为 60 秒（过期 60 秒内仍放行），
-    // 置 0 使过期判定即时生效，保证拦截器对过期令牌立刻返回 401
+    // 置 0 使过期判定即时生效，保证中间件对过期令牌立刻返回 401
     validation.leeway = 0;
     decode::<Claims>(token, &DecodingKey::from_secret(secret), &validation).map(|d| d.claims)
 }

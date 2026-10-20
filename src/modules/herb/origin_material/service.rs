@@ -1,10 +1,10 @@
 //! 产地-品种关联业务逻辑层
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
-use crate::interceptors::ApiError;
-use crate::herb::herb_origin_material::{entity, repository::OriginMaterialRepository, model::*};
-use crate::herb::herb_origin::repository::OriginRepository;
-use crate::herb::herb_material::repository::MaterialRepository;
+use crate::shared::ApiError;
+use crate::modules::herb::origin_material::{entity, repository::OriginMaterialRepository, model::*};
+use crate::modules::herb::origin::repository::OriginRepository;
+use crate::modules::herb::material::repository::MaterialRepository;
 
 pub struct OriginMaterialService;
 
@@ -118,13 +118,13 @@ impl OriginMaterialService {
         origin_id: i32,
         page: u64,
         page_size: u64,
-    ) -> Result<crate::herb::common::PageResponse<OriginMaterialResponse>, ApiError> {
+    ) -> Result<crate::shared::PageResponse<OriginMaterialResponse>, ApiError> {
         let (items, total) = OriginMaterialRepository::find_by_origin(db, origin_id, page, page_size.min(100)).await?;
         let list = items.into_iter().map(Into::into).collect();
-        Ok(crate::herb::common::PageResponse::new(
+        Ok(crate::shared::PageResponse::new(
             list, 
             total, 
-            crate::herb::common::PageParams { page, page_size }
+            crate::shared::PageParams { page, page_size }
         ))
     }
 
@@ -134,13 +134,13 @@ impl OriginMaterialService {
         material_id: i32,
         page: u64,
         page_size: u64,
-    ) -> Result<crate::herb::common::PageResponse<OriginMaterialResponse>, ApiError> {
+    ) -> Result<crate::shared::PageResponse<OriginMaterialResponse>, ApiError> {
         let (items, total) = OriginMaterialRepository::find_by_material(db, material_id, page, page_size.min(100)).await?;
         let list = items.into_iter().map(Into::into).collect();
-        Ok(crate::herb::common::PageResponse::new(
+        Ok(crate::shared::PageResponse::new(
             list, 
             total, 
-            crate::herb::common::PageParams { page, page_size }
+            crate::shared::PageParams { page, page_size }
         ))
     }
 

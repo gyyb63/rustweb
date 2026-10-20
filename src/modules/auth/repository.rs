@@ -1,12 +1,12 @@
 //! 数据访问层（Repository）：封装 sys_user / sys_role / sys_user_role 的查询
 //!
-//! 依赖 Sea-ORM 实体（crate::login::entity）与共享的 `DatabaseConnection`。
+//! 依赖 Sea-ORM 实体（crate::modules::auth::entity）与共享的 `DatabaseConnection`。
 //! 约定: 本层只负责数据存取并将 Sea-ORM 的 `DbErr` 原样返回，
 //!       错误到业务语义（ApiError）的映射由 service 层统一处理。
 
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
-use crate::login::entity::{sys_role, sys_user, sys_user_role};
+use crate::modules::auth::entity::{sys_role, sys_user, sys_user_role};
 
 /// 用户相关的数据访问仓库
 pub struct UserRepository;

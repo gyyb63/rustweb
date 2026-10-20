@@ -1,16 +1,16 @@
 //! 统一错误处理（错误统一捕获核心）
 //!
-//! `ApiError` 是贯穿 handler / service / 拦截器三层的统一业务错误类型：
+//! `ApiError` 是贯穿 handler / service / 中间件三层的统一业务错误类型：
 //! - service 层将数据库错误等映射为 `ApiError`
 //! - handler 返回 `Result<Rapi<T>, ApiError>`，由 axum 的 `Result` 响应实现
 //!   自动将 `Err` 分支映射为正确的 HTTP 状态码 + 统一 JSON 结构
-//! - 拦截器内部直接调用 `ApiError::into_response()` 短路返回
+//! - 中间件内部直接调用 `ApiError::into_response()` 短路返回
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 
-use crate::utils::Rapi;
+use super::response::Rapi;
 
 /// 统一 API 错误枚举
 ///

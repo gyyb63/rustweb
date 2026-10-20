@@ -1,7 +1,7 @@
 //! 产地-品种关联 DTO
 
 use serde::{Deserialize, Serialize};
-use crate::herb::common::PageParams;
+use crate::shared::pagination::{default_page, default_page_size, PageParams};
 
 /// 创建关联请求 (单条)
 #[derive(Debug, Deserialize)]
@@ -25,14 +25,30 @@ pub struct BatchUnlinkRequest {
 }
 
 /// 关联查询参数
+///
+/// 分页字段直接平铺，避免 `#[serde(flatten)]`（axum Query 不支持）。
 #[derive(Debug, Deserialize)]
 pub struct OriginMaterialQueryParams {
-    #[serde(flatten)]
-    pub page: PageParams,
+    /// 页码 (从 1 开始)
+    #[serde(default = "default_page")]
+    pub page: u64,
+    /// 每页条数
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
     /// 产地 ID 筛选
     pub origin_id: Option<i32>,
     /// 品种 ID 筛选
     pub material_id: Option<i32>,
+}
+
+impl OriginMaterialQueryParams {
+    /// 转换为通用分页参数
+    pub fn page_params(&self) -> PageParams {
+        PageParams {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// 关联响应
@@ -45,8 +61,8 @@ pub struct OriginMaterialResponse {
     pub update_time: String,
 }
 
-impl From<crate::herb::herb_origin_material::entity::Model> for OriginMaterialResponse {
-    fn from(m: crate::herb::herb_origin_material::entity::Model) -> Self {
+impl From<crate::modules::herb::origin_material::entity::Model> for OriginMaterialResponse {
+    fn from(m: crate::modules::herb::origin_material::entity::Model) -> Self {
         Self {
             id: m.id,
             origin_id: m.origin_id,
@@ -64,7 +80,7 @@ pub struct OriginWithMaterialsResponse {
     pub origin_code: String,
     pub origin_name: String,
     pub province: Option<String>,
-    pub materials: Vec<crate::herb::herb_material::model::MaterialOptionResponse>,
+    pub materials: Vec<crate::modules::herb::material::model::MaterialOptionResponse>,
 }
 
 /// 品种带产地信息的响应
@@ -74,5 +90,5 @@ pub struct MaterialWithOriginsResponse {
     pub material_code: String,
     pub material_name: String,
     pub category_id: i32,
-    pub origins: Vec<crate::herb::herb_origin::model::OriginOptionResponse>,
+    pub origins: Vec<crate::modules::herb::origin::model::OriginOptionResponse>,
 }

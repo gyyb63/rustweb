@@ -1,7 +1,7 @@
 //! 分类 DTO
 
 use serde::{Deserialize, Serialize};
-use crate::herb::common::PageParams;
+use crate::shared::pagination::{default_page, default_page_size, PageParams};
 
 /// 创建分类请求
 #[derive(Debug, Deserialize)]
@@ -34,16 +34,32 @@ pub struct UpdateCategoryRequest {
 }
 
 /// 分类查询参数
+///
+/// 分页字段直接平铺，避免 `#[serde(flatten)]`（axum Query 不支持）。
 #[derive(Debug, Deserialize)]
 pub struct CategoryQueryParams {
-    #[serde(flatten)]
-    pub page: PageParams,
+    /// 页码 (从 1 开始)
+    #[serde(default = "default_page")]
+    pub page: u64,
+    /// 每页条数
+    #[serde(default = "default_page_size")]
+    pub page_size: u64,
     /// 父分类 ID (查询子分类)
     pub parent_id: Option<i32>,
     /// 状态筛选
     pub status: Option<i32>,
     /// 关键词搜索
     pub keyword: Option<String>,
+}
+
+impl CategoryQueryParams {
+    /// 转换为通用分页参数
+    pub fn page_params(&self) -> PageParams {
+        PageParams {
+            page: self.page,
+            page_size: self.page_size,
+        }
+    }
 }
 
 /// 树形节点响应
@@ -78,8 +94,8 @@ pub struct CategoryResponse {
     pub children_count: i64,
 }
 
-impl From<crate::herb::herb_category::entity::Model> for CategoryResponse {
-    fn from(m: crate::herb::herb_category::entity::Model) -> Self {
+impl From<crate::modules::herb::category::entity::Model> for CategoryResponse {
+    fn from(m: crate::modules::herb::category::entity::Model) -> Self {
         Self {
             id: m.id,
             category_code: m.category_code,
@@ -104,8 +120,8 @@ pub struct CategoryOptionResponse {
     pub parent_id: i32,
 }
 
-impl From<crate::herb::herb_category::entity::Model> for CategoryOptionResponse {
-    fn from(m: crate::herb::herb_category::entity::Model) -> Self {
+impl From<crate::modules::herb::category::entity::Model> for CategoryOptionResponse {
+    fn from(m: crate::modules::herb::category::entity::Model) -> Self {
         Self {
             id: m.id,
             category_code: m.category_code,

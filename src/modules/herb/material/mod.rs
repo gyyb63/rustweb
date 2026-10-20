@@ -1,18 +1,21 @@
 //! 品种模块
 
 pub mod entity;
-pub mod repository;
-pub mod model;
-pub mod service;
 pub mod handler;
+pub mod model;
+pub mod repository;
+pub mod service;
 
-use axum::{middleware, routing::{get, post, put, delete}, Router};
-use crate::interceptors::permission::{permission_middleware, PermissionPolicy};
-use crate::utils::AppState;
+use axum::{middleware, routing::{delete, get, post, put}, Router};
+use crate::middleware::{auth_middleware, permission_middleware, PermissionPolicy};
+use crate::shared::AppState;
 
 /// 聚合品种路由
+/// - 公开: 列表、详情、选项
+/// - 写操作: 认证 + `herb:manage` 权限
 pub fn routes(state: AppState) -> Router<AppState> {
     let manage_policy = PermissionPolicy("herb:manage");
+    let blacklist = state.token_blacklist.clone();
 
     // 公开路由
     let public = Router::new()
@@ -20,12 +23,13 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/material/options", get(handler::material_options))
         .route("/material/{id}", get(handler::get_material));
 
-    // 需权限的写操作路由
+    // 写操作路由: 洋葱模型，auth 在外、permission 在内
     let protected = Router::new()
         .route("/material", post(handler::create_material))
         .route("/material/{id}", put(handler::update_material))
         .route("/material/{id}", delete(handler::delete_material))
-        .route_layer(middleware::from_fn_with_state(manage_policy, permission_middleware));
+        .route_layer(middleware::from_fn_with_state(manage_policy, permission_middleware))
+        .route_layer(middleware::from_fn_with_state(blacklist, auth_middleware));
 
     public.merge(protected).with_state(state)
 }

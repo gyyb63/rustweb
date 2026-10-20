@@ -1,9 +1,9 @@
 //! 品种业务逻辑层
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
-use crate::interceptors::ApiError;
-use crate::herb::herb_material::{entity, repository::MaterialRepository, model::*};
-use crate::herb::herb_category::repository::CategoryRepository;
+use crate::shared::ApiError;
+use crate::modules::herb::material::{entity, repository::MaterialRepository, model::*};
+use crate::modules::herb::category::repository::CategoryRepository;
 
 pub struct MaterialService;
 
@@ -113,18 +113,18 @@ impl MaterialService {
     pub async fn list(
         db: &DatabaseConnection,
         params: MaterialQueryParams,
-    ) -> Result<crate::herb::common::PageResponse<MaterialResponse>, ApiError> {
+    ) -> Result<crate::shared::PageResponse<MaterialResponse>, ApiError> {
         let (items, total) = MaterialRepository::find_page(
             db,
-            params.page.page,
-            params.page.page_size.min(100),
+            params.page,
+            params.page_size.min(100),
             params.category_id,
             params.status,
             params.keyword.as_deref(),
         ).await?;
 
         let list = items.into_iter().map(Into::into).collect();
-        Ok(crate::herb::common::PageResponse::new(list, total, params.page))
+        Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 
     /// 获取全部选项

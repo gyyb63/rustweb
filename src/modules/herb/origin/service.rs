@@ -1,8 +1,8 @@
 //! 产地业务逻辑层
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
-use crate::interceptors::ApiError;
-use crate::herb::herb_origin::{entity, repository::OriginRepository, model::*};
+use crate::shared::ApiError;
+use crate::modules::herb::origin::{entity, repository::OriginRepository, model::*};
 
 pub struct OriginService;
 
@@ -98,17 +98,17 @@ impl OriginService {
     pub async fn list(
         db: &DatabaseConnection,
         params: OriginQueryParams,
-    ) -> Result<crate::herb::common::PageResponse<OriginResponse>, ApiError> {
+    ) -> Result<crate::shared::PageResponse<OriginResponse>, ApiError> {
         let (items, total) = OriginRepository::find_page(
             db,
-            params.page.page,
-            params.page.page_size.min(100),
+            params.page,
+            params.page_size.min(100),
             params.province.as_deref(),
             params.keyword.as_deref(),
         ).await?;
 
         let list = items.into_iter().map(Into::into).collect();
-        Ok(crate::herb::common::PageResponse::new(list, total, params.page))
+        Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 
     /// 获取全部 (下拉选项)

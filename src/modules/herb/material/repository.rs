@@ -1,7 +1,7 @@
 //! 品种数据访问层
 
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ExprTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
-use crate::herb::herb_material::entity::{self, Entity as MaterialEntity};
+use crate::modules::herb::material::entity::{self, Entity as MaterialEntity};
 
 pub struct MaterialRepository;
 

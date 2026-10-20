@@ -1,23 +1,33 @@
-mod dbconfig;
-mod logconfig;
-mod jwtconfig;
-mod server_config;
-use config::{Config, Environment, File};
+//! 配置模块
+//!
+//! 分层加载：`config.yml` < `config.{APP_ENV}.yml` < 环境变量（`APP__` 前缀，`__` 分隔）。
+//! 全局单例通过 `get_config()` 访问。
+
+mod database;
+mod jwt;
+mod logging;
+mod server;
+
+use ::config::{Config, ConfigError, Environment, File};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
 
+/// 应用配置根结构
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppConfig {
-    pub server: server_config::ServerConfig,
-    pub database: dbconfig::DatabaseConfig,
-    pub jwt: jwtconfig::JwtConfig,
-    // pub security: SecurityConfig,
-    // pub cors: CorsConfig,
-    pub logging: logconfig::LoggingConfig,
+    /// 服务监听配置
+    pub server: server::ServerConfig,
+    /// 数据库配置
+    pub database: database::DatabaseConfig,
+    /// JWT 配置
+    pub jwt: jwt::JwtConfig,
+    /// 日志配置
+    pub logging: logging::LoggingConfig,
 }
 
 impl AppConfig {
-    pub fn load() -> Result<Self, config::ConfigError> {
+    /// 按优先级加载配置
+    pub fn load() -> Result<Self, ConfigError> {
         let env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".into());
         let config_dir = std::env::var("CONFIG_DIR").unwrap_or_else(|_| ".".into());
 
@@ -28,26 +38,17 @@ impl AppConfig {
             .build()?
             .try_deserialize()
     }
-    pub fn getjwtconfig(&self)->&jwtconfig::JwtConfig
-    {
+
+    /// 获取 JWT 配置
+    pub fn get_jwt_config(&self) -> &jwt::JwtConfig {
         &self.jwt
     }
-    // pub fn mysql_url(&self) -> &str {
-    //     &self.database.url
-    // }
-    //
-    // pub fn jwt_secret_bytes(&self) -> &[u8] {
-    //     self.jwt.secret.as_bytes()
-    // }
-    //
-    // pub fn access_token_expire_seconds(&self) -> i64 {
-    //     self.jwt.access_token_expire_minutes * 60
-    // }
 }
 
-pub static CONFIG: Lazy<AppConfig> =
-    Lazy::new(|| AppConfig::load().expect("Failed to load config"));
+/// 全局配置单例（首次访问时加载，失败直接 panic）
+pub static CONFIG: Lazy<AppConfig> = Lazy::new(|| AppConfig::load().expect("Failed to load config"));
 
+/// 获取全局配置
 pub fn get_config() -> &'static AppConfig {
     &CONFIG
 }
