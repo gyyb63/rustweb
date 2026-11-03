@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import { NAV_ITEMS } from '@/constants/nav'
+
+defineProps<{
+  /** 当前激活的路由 name */
+  activeId: string
+}>()
+
+const emit = defineEmits<{
+  navigate: [id: string]
+}>()
+</script>
+
+<template>
+  <nav class="sidebar-nav">
+    <p class="sidebar-nav__title">功能导航</p>
+    <el-menu
+      :default-active="activeId"
+      class="sidebar-nav__menu"
+      @select="(index: string) => emit('navigate', index)"
+    >
+      <el-menu-item v-for="item in NAV_ITEMS" :key="item.id" :index="item.id">
+        <component :is="item.icon" class="sidebar-nav__icon" :size="18" :stroke-width="2" />
+        <span>{{ item.label }}</span>
+      </el-menu-item>
+    </el-menu>
+  </nav>
+</template>
+
+<style scoped>
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.sidebar-nav__title {
+  margin: 0 0 8px;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bc-text-muted);
+}
+
+.sidebar-nav__menu {
+  border-right: none;
+  background: transparent;
+}
+
+.sidebar-nav__icon {
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+}
+
+.sidebar-nav :deep(.el-menu-item) {
+  height: 42px;
+  margin-bottom: 4px;
+  padding: 0 12px !important;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 42px;
+}
+
+.sidebar-nav :deep(.el-menu-item:hover) {
+  color: var(--bc-text);
+}
+
+.sidebar-nav :deep(.el-menu-item.is-active) {
+  background-color: rgba(16, 185, 129, 0.1);
+  font-weight: 500;
+}
+</style>

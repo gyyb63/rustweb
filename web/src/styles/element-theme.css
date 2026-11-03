@@ -1,0 +1,301 @@
+/*
+ * Element Plus 深色主题适配
+ *
+ * Element Plus 默认深色偏中性灰，这里把它的 CSS 变量映射到本草云的品牌调性：
+ * 深色中性色取自 slate 色阶，主色取自 emerald。
+ */
+
+html.dark {
+  color-scheme: dark;
+
+  /* ---------- 主色：emerald ---------- */
+  --el-color-primary: #10b981;
+  --el-color-primary-light-3: #58cea7;
+  --el-color-primary-light-5: #88dcc0;
+  --el-color-primary-light-7: #b7ead9;
+  --el-color-primary-light-8: #cff1e6;
+  --el-color-primary-light-9: #e7f8f2;
+  --el-color-primary-dark-2: #0d9467;
+
+  /* ---------- 背景 ---------- */
+  --el-bg-color: #0f172a;
+  --el-bg-color-page: #020617;
+  --el-bg-color-overlay: #0f172a;
+
+  /* ---------- 文字 ---------- */
+  --el-text-color-primary: #f1f5f9;
+  --el-text-color-regular: #cbd5e1;
+  --el-text-color-secondary: #94a3b8;
+  --el-text-color-placeholder: #64748b;
+  --el-text-color-disabled: #475569;
+
+  /* ---------- 边框 ---------- */
+  --el-border-color: #1e293b;
+  --el-border-color-light: #1e293b;
+  --el-border-color-lighter: #1b2537;
+  --el-border-color-extra-light: #172033;
+  --el-border-color-dark: #334155;
+  --el-border-color-darker: #334155;
+
+  /* ---------- 填充 ---------- */
+  --el-fill-color: #111c2e;
+  --el-fill-color-light: #172033;
+  --el-fill-color-lighter: #172033;
+  --el-fill-color-extra-light: #14202f;
+  --el-fill-color-dark: #1e293b;
+  --el-fill-color-darker: #263449;
+  --el-fill-color-blank: #0f172a;
+
+  --el-disabled-bg-color: #111c2e;
+  --el-disabled-text-color: #475569;
+  --el-disabled-border-color: #1e293b;
+
+  /* ---------- 遮罩与阴影 ---------- */
+  --el-mask-color: rgba(2, 6, 23, 0.8);
+  --el-mask-color-extra-light: rgba(2, 6, 23, 0.35);
+  --el-box-shadow: 0 8px 24px rgba(2, 6, 23, 0.6);
+  --el-box-shadow-light: 0 4px 12px rgba(2, 6, 23, 0.5);
+  --el-box-shadow-lighter: 0 2px 8px rgba(2, 6, 23, 0.4);
+  --el-box-shadow-dark: 0 12px 32px rgba(2, 6, 23, 0.7);
+
+  /* ---------- 组件级 ---------- */
+  --el-card-bg-color: #0f172a;
+  --el-card-border-color: #1e293b;
+  --el-table-bg-color: #0f172a;
+  --el-table-tr-bg-color: #0f172a;
+  --el-table-header-bg-color: #0f172a;
+  --el-table-border-color: #1e293b;
+  --el-table-header-text-color: #64748b;
+  --el-table-text-color: #cbd5e1;
+  --el-table-row-hover-bg-color: rgba(30, 41, 59, 0.4);
+  --el-menu-bg-color: #0f172a;
+  --el-menu-text-color: #94a3b8;
+  --el-menu-active-color: #34d399;
+  --el-menu-hover-bg-color: rgba(30, 41, 59, 0.6);
+  --el-drawer-bg-color: #0f172a;
+  --el-overlay-color: rgba(2, 6, 23, 0.8);
+  --el-font-size-base: 14px;
+}
+
+/* 输入类控件：原型的输入框是「更浅的底 + slate-700 边框」 */
+html.dark .el-input__wrapper,
+html.dark .el-select__wrapper {
+  background-color: #020617;
+  box-shadow: 0 0 0 1px #334155 inset;
+}
+
+html.dark .el-input__wrapper:hover,
+html.dark .el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px #475569 inset;
+}
+
+html.dark .el-input__wrapper.is-focus,
+html.dark .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.6) inset;
+}
+
+html.dark .el-select-dropdown__item.is-selected {
+  color: var(--bc-brand);
+}
+
+/* 主按钮：品牌渐变 */
+html.dark .el-button--primary {
+  --el-button-text-color: #ffffff;
+  --el-button-hover-text-color: #ffffff;
+  --el-button-active-text-color: #ffffff;
+  border-color: transparent;
+  background-image: var(--bc-brand-gradient);
+  box-shadow: 0 10px 15px -3px rgba(6, 95, 70, 0.3);
+}
+
+html.dark .el-button--primary:hover {
+  border-color: transparent;
+  background-image: linear-gradient(135deg, #34d399 0%, #2dd4bf 100%);
+}
+
+/* 默认按钮：暗底 + slate-700 描边 */
+html.dark .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--danger) {
+  --el-button-bg-color: #0f172a;
+  --el-button-border-color: #334155;
+  --el-button-text-color: #cbd5e1;
+  --el-button-hover-bg-color: rgba(30, 41, 59, 0.6);
+  --el-button-hover-border-color: #475569;
+  --el-button-hover-text-color: #f1f5f9;
+}
+
+/* 表格：紧凑行高 + 无斑马纹，颜色由 hover 表达 */
+html.dark .el-table {
+  --el-table-border: 1px solid #1e293b;
+}
+
+html.dark .el-table th.el-table__cell {
+  height: 44px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.dark .el-table td.el-table__cell {
+  padding: 12px 0;
+}
+
+html.dark .el-table .cell {
+  padding: 0 16px;
+  line-height: 1.5;
+}
+
+html.dark .el-table__inner-wrapper::before {
+  display: none;
+}
+
+/* 空状态 */
+html.dark .el-table__empty-block {
+  min-height: 160px;
+}
+
+html.dark .el-table__empty-text {
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* 分页 */
+html.dark .el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-bg-color: #0f172a;
+  --el-pagination-hover-color: #34d399;
+  font-size: 13px;
+}
+
+html.dark .el-pagination.is-background .el-pager li {
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  background: #0f172a;
+}
+
+html.dark .el-pagination.is-background .el-pager li:hover {
+  color: #34d399;
+}
+
+html.dark .el-pagination.is-background .el-pager li.is-active {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+
+/* 表格内文字按钮（行操作） */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.row-actions .el-button.is-link {
+  height: auto;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  vertical-align: baseline;
+}
+
+.row-actions .el-button.is-link:hover {
+  opacity: 0.85;
+}
+
+.row-actions__danger.el-button.is-link {
+  color: #94a3b8;
+}
+
+.row-actions__danger.el-button.is-link:hover {
+  color: #fb7185;
+}
+
+/* 筛选栏内的控件尺寸 */
+.filter-bar .el-input {
+  width: 288px;
+}
+
+.filter-bar .el-select {
+  width: 168px;
+}
+
+.filter-bar__reset {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .filter-bar .el-input,
+  .filter-bar .el-select {
+    width: 100%;
+  }
+
+  .filter-bar__reset {
+    margin-left: 0;
+  }
+}
+
+/* 等宽单元格（编号 / 批次号 / 账号） */
+.cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--bc-text-secondary);
+}
+
+/* 溯源详情对话框 */
+html.dark .trace-dialog {
+  border: 1px solid var(--bc-border);
+  border-radius: 12px;
+  box-shadow: var(--el-box-shadow-dark);
+}
+
+html.dark .trace-dialog .el-dialog__header {
+  margin-right: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--bc-border);
+}
+
+html.dark .trace-dialog .el-dialog__body {
+  padding-top: 20px;
+}
+
+html.dark .trace-dialog .el-dialog__footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--bc-border);
+}
+
+/* 描述列表 */
+html.dark .el-descriptions {
+  --el-descriptions-table-border: 1px solid var(--bc-border);
+  --el-fill-color-lighter: #0f172a;
+}
+
+html.dark .el-descriptions__label {
+  background-color: rgba(30, 41, 59, 0.6);
+  color: var(--bc-text-secondary);
+}
+
+html.dark .el-descriptions__content {
+  color: var(--bc-text);
+}
+
+/* 步骤条：图标底色更清晰 */
+html.dark .el-step__icon-inner {
+  background-color: #1e293b;
+}
+
+html.dark .el-step__head.is-success .el-step__icon-inner,
+html.dark .el-step__head.is-finish .el-step__icon-inner {
+  border-color: var(--el-color-primary);
+  background-color: var(--el-color-primary);
+  color: #ffffff;
+}
+
+html.dark .el-step__head.is-error .el-step__icon-inner {
+  border-color: #f43f5e;
+  background-color: #f43f5e;
+  color: #ffffff;
+}
+
+html.dark .el-step__head.is-process .el-step__icon-inner {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}

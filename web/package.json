@@ -1,0 +1,27 @@
+{
+  "name": "bencao-workbench-vue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "本草云 · 中药全流程管理平台（Vue 3 + Vite + TypeScript + Element Plus）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.57.0",
+    "axios": "^1.21.0",
+    "element-plus": "^2.14.7",
+    "vue": "^3.5.44",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "typescript": "~5.9.3",
+    "vite": "^8.3.4",
+    "vue-tsc": "^3.3.13"
+  }
+}

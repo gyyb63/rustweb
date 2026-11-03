@@ -1,0 +1,423 @@
+<script setup lang="ts">
+import { computed, ref, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Bell, ChevronRight, Menu, X, Power } from '@lucide/vue'
+import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
+import BrandLogo from '@/components/BrandLogo.vue'
+import SidebarNav from '@/components/SidebarNav.vue'
+import { getMe, logout } from '@/api/auth'
+
+const route = useRoute()
+const router = useRouter()
+
+/** 移动端侧边抽屉是否展开 */
+const drawerVisible = ref(false)
+
+const activeId = computed(() => String(route.name ?? 'dashboard'))
+const breadcrumbTitle = computed(() => route.meta.title ?? '')
+
+/** 当前登录用户 */
+const user = ref<{ username: string; roles: string[] } | null>(null)
+
+async function loadUser() {
+  const token = localStorage.getItem('access_token')
+  if (!token) {
+    user.value = null
+    return
+  }
+  try {
+    const profile = await getMe()
+    user.value = {
+      username: profile.username,
+      roles: profile.roles,
+    }
+  } catch {
+    user.value = { username: '用户', roles: [] }
+  }
+}
+
+function handleNavigate(id: string) {
+  if (id !== route.name) {
+    void router.push({ name: id })
+  }
+  drawerVisible.value = false
+}
+
+async function handleLogout() {
+  const token = localStorage.getItem('access_token')
+  if (token) {
+    try {
+      await logout({ token })
+    } catch {
+      // 忽略登出请求失败，本地依然清理
+    }
+  }
+  localStorage.removeItem('access_token')
+  localStorage.removeItem('refresh_token')
+  user.value = null
+  void router.push('/login')
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    drawerVisible.value = false
+  },
+)
+
+onMounted(() => {
+  loadUser()
+})
+</script>
+
+<template>
+  <div class="app-shell">
+    <!-- 桌面端固定侧边栏 -->
+    <aside class="app-shell__sidebar">
+      <BrandLogo />
+      <SidebarNav :active-id="activeId" @navigate="handleNavigate" />
+      <p class="app-shell__copyright">© 2026 本草云</p>
+    </aside>
+
+    <!-- 移动端抽屉导航 -->
+    <el-drawer
+      v-model="drawerVisible"
+      direction="ltr"
+      size="256px"
+      :with-header="false"
+      class="app-shell__drawer"
+    >
+      <div class="app-shell__drawer-body">
+        <BrandLogo>
+          <button
+            type="button"
+            class="app-shell__icon-btn app-shell__drawer-close"
+            aria-label="关闭菜单"
+            @click="drawerVisible = false"
+          >
+            <X :size="18" />
+          </button>
+        </BrandLogo>
+        <SidebarNav :active-id="activeId" @navigate="handleNavigate" />
+        <p class="app-shell__copyright">© 2026 本草云</p>
+      </div>
+    </el-drawer>
+
+    <div class="app-shell__body">
+      <!-- 顶部导航条 -->
+      <header class="app-shell__header">
+        <div class="app-shell__header-left">
+          <button
+            type="button"
+            class="app-shell__icon-btn app-shell__menu-btn"
+            aria-label="打开菜单"
+            @click="drawerVisible = true"
+          >
+            <Menu :size="20" />
+          </button>
+
+          <nav aria-label="面包屑" class="app-shell__breadcrumb">
+            <span class="app-shell__breadcrumb-root">首页</span>
+            <ChevronRight class="app-shell__breadcrumb-sep" :size="15" />
+            <span class="app-shell__breadcrumb-current">{{ breadcrumbTitle }}</span>
+          </nav>
+        </div>
+
+        <div class="app-shell__header-right">
+          <el-badge is-dot class="app-shell__notice">
+            <button type="button" class="app-shell__icon-btn" aria-label="通知">
+              <Bell :size="19" />
+            </button>
+          </el-badge>
+
+          <el-dropdown>
+            <template #default>
+              <div class="app-shell__account" @click.native>
+                <span class="app-shell__avatar">
+                  {{ user?.username.slice(0, 1) ?? '管' }}
+                </span>
+                <div class="app-shell__account-text">
+                  <p class="app-shell__account-name">{{ user?.username ?? '未登录' }}</p>
+                  <p class="app-shell__account-role">{{ user?.roles?.[0] ?? '-' }}</p>
+                </div>
+                <Power :size="18" class="app-shell__dropdown-arrow" />
+              </div>
+            </template>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item divided icon="user" @click="handleNavigate('users')">
+                  用户管理
+                </el-dropdown-item>
+                <el-dropdown-item icon="log-out" @click="handleLogout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </header>
+
+      <!-- 主内容区 -->
+      <main class="app-shell__main">
+        <span class="app-shell__glow app-shell__glow--a" aria-hidden="true" />
+        <span class="app-shell__glow app-shell__glow--b" aria-hidden="true" />
+
+        <div class="app-shell__container">
+          <RouterView v-slot="{ Component }">
+            <Transition name="fade" mode="out-in">
+              <component :is="Component" />
+            </Transition>
+          </RouterView>
+        </div>
+      </main>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--bc-page);
+  color: var(--bc-text);
+}
+
+/* ---------- 侧边栏 ---------- */
+.app-shell__sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  width: 256px;
+  height: 100vh;
+  border-right: 1px solid var(--bc-border);
+  background-color: var(--bc-surface);
+}
+
+.app-shell__drawer-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--bc-surface);
+}
+
+.app-shell__copyright {
+  margin: 0;
+  padding: 16px 20px;
+  border-top: 1px solid var(--bc-border);
+  font-size: 11px;
+  color: var(--bc-text-muted);
+}
+
+/* ---------- 主体 ---------- */
+.app-shell__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-shell__header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--bc-border);
+  background-color: rgba(2, 6, 23, 0.8);
+  backdrop-filter: blur(8px);
+}
+
+.app-shell__header-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+
+.app-shell__breadcrumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.app-shell__breadcrumb-root {
+  color: var(--bc-text-muted);
+}
+
+.app-shell__breadcrumb-sep {
+  color: #475569;
+}
+
+.app-shell__breadcrumb-current {
+  overflow: hidden;
+  font-weight: 500;
+  color: var(--bc-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-shell__header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.app-shell__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.app-shell__icon-btn:hover {
+  background-color: var(--bc-surface-hover);
+  color: var(--bc-text);
+}
+
+.app-shell__menu-btn,
+.app-shell__drawer-close {
+  margin-left: auto;
+}
+
+.app-shell__notice :deep(.el-badge__content.is-fixed.is-dot) {
+  top: 6px;
+  right: 8px;
+  background-color: #f43f5e;
+  box-shadow: 0 0 0 2px #020617;
+}
+
+.app-shell__account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.app-shell__account:hover {
+  background-color: var(--bc-surface-hover);
+}
+
+.app-shell__dropdown-arrow {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--bc-text-muted);
+}
+
+.app-shell__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bc-brand-gradient);
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.app-shell__account-text {
+  display: none;
+  line-height: 1.3;
+}
+
+.app-shell__account-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app-shell__account-role {
+  margin: 0;
+  font-size: 11px;
+  color: var(--bc-text-muted);
+}
+
+/* ---------- 内容区 ---------- */
+.app-shell__main {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.app-shell__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.app-shell__glow--a {
+  top: -96px;
+  right: -96px;
+  width: 320px;
+  height: 320px;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.app-shell__glow--b {
+  top: 160px;
+  left: -64px;
+  width: 288px;
+  height: 288px;
+  background: rgba(20, 184, 166, 0.05);
+}
+
+.app-shell__container {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1023px) {
+  .app-shell__sidebar {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .app-shell__header {
+    padding: 0 24px;
+  }
+
+  .app-shell__account-text {
+    display: block;
+  }
+
+  .app-shell__container {
+    padding: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell__container {
+    padding: 32px;
+  }
+}
+</style>
+
+<style>
+/* el-drawer 默认有内边距，抽屉内布局需要撑满 */
+.app-shell__drawer .el-drawer__body {
+  padding: 0;
+  overflow: hidden;
+}
+</style>

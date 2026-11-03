@@ -1,0 +1,85 @@
+:root {
+  /* 深色中性色（对齐 slate 色阶） */
+  --bc-page: #020617;
+  --bc-surface: #0f172a;
+  --bc-surface-hover: #1e293b;
+  --bc-border: #1e293b;
+  --bc-border-strong: #334155;
+
+  --bc-text: #f1f5f9;
+  --bc-text-secondary: #94a3b8;
+  --bc-text-muted: #64748b;
+
+  /* 品牌色（emerald → teal 渐变） */
+  --bc-brand: #10b981;
+  --bc-brand-strong: #14b8a6;
+  --bc-brand-soft: rgba(16, 185, 129, 0.1);
+  --bc-brand-gradient: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
+
+  --bc-radius: 16px;
+  --bc-radius-sm: 8px;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bc-page);
+  color: var(--bc-text);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #1e293b;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* 路由切换过渡 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
