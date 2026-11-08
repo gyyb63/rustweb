@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, ChevronRight, Menu, X, Power } from '@lucide/vue'
+import { Bell, ChevronRight, Menu, Moon, Power, Sun, X } from '@lucide/vue'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SidebarNav from '@/components/SidebarNav.vue'
@@ -15,6 +15,9 @@ const drawerVisible = ref(false)
 
 const activeId = computed(() => String(route.name ?? 'dashboard'))
 const breadcrumbTitle = computed(() => route.meta.title ?? '')
+
+/** 当前主题：'light' | 'dark' */
+const theme = ref<'light' | 'dark'>('light')
 
 /** 当前登录用户 */
 const user = ref<{ username: string; roles: string[] } | null>(null)
@@ -58,6 +61,20 @@ async function handleLogout() {
   void router.push('/login')
 }
 
+function toggleTheme() {
+  const next = theme.value === 'light' ? 'dark' : 'light'
+  theme.value = next
+  localStorage.setItem('theme', next)
+
+  const html = document.documentElement
+  html.setAttribute('data-theme', next)
+  if (next === 'dark') {
+    html.classList.add('dark')
+  } else {
+    html.classList.remove('dark')
+  }
+}
+
 watch(
   () => route.fullPath,
   () => {
@@ -66,6 +83,17 @@ watch(
 )
 
 onMounted(() => {
+  const saved = localStorage.getItem('theme') as 'light' | 'dark' | null
+  if (saved) {
+    theme.value = saved
+    const html = document.documentElement
+    html.setAttribute('data-theme', saved)
+    if (saved === 'dark') {
+      html.classList.add('dark')
+    } else {
+      html.classList.remove('dark')
+    }
+  }
   loadUser()
 })
 </script>
@@ -129,6 +157,17 @@ onMounted(() => {
               <Bell :size="19" />
             </button>
           </el-badge>
+
+          <button
+            type="button"
+            class="app-shell__icon-btn"
+            :class="{ 'app-shell__icon-btn--active': theme === 'dark' }"
+            aria-label="切换主题"
+            @click="toggleTheme"
+          >
+            <Sun :size="18" v-if="theme === 'dark'" />
+            <Moon :size="18" v-else />
+          </button>
 
           <el-dropdown>
             <template #default>
@@ -227,8 +266,14 @@ onMounted(() => {
   height: 64px;
   padding: 0 16px;
   border-bottom: 1px solid var(--bc-border);
-  background-color: rgba(2, 6, 23, 0.8);
+  background-color: rgba(2, 6, 23, 0.6);
   backdrop-filter: blur(8px);
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+[data-theme="light"] .app-shell__header {
+  background-color: rgba(255, 255, 255, 0.7);
+  border-bottom-color: #e2e8f0;
 }
 
 .app-shell__header-left {
@@ -287,6 +332,11 @@ onMounted(() => {
   color: var(--bc-text);
 }
 
+.app-shell__icon-btn--active {
+  background-color: var(--bc-brand-soft);
+  color: var(--bc-brand);
+}
+
 .app-shell__menu-btn,
 .app-shell__drawer-close {
   margin-left: auto;
@@ -297,6 +347,10 @@ onMounted(() => {
   right: 8px;
   background-color: #f43f5e;
   box-shadow: 0 0 0 2px #020617;
+}
+
+[data-theme="light"] .app-shell__notice :deep(.el-badge__content.is-fixed.is-dot) {
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 .app-shell__account {

@@ -4,9 +4,16 @@
 //! 由本文件 merge 后统一挂到 `/api/herb` 前缀（见 `app.rs`）。
 
 pub mod category;
+pub mod customer;
+pub mod herb_base;
+pub mod inventory;
 pub mod material;
 pub mod origin;
 pub mod origin_material;
+pub mod purchase;
+pub mod quality;
+pub mod sale;
+pub mod supplier;
 
 use axum::Router;
 use crate::shared::AppState;
@@ -18,5 +25,12 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .merge(category::routes(state.clone()))
         .merge(material::routes(state.clone()))
         .merge(origin_material::routes(state.clone()))
+        .merge(supplier::routes(state.clone()))
+        .merge(customer::routes(state.clone()))
+        .merge(purchase::routes(state.clone()))
+        .merge(sale::routes(state.clone()))
+        .merge(inventory::routes(state.clone()))
+        .merge(quality::routes(state.clone()))
+        .merge(herb_base::routes(state.clone()))
         .with_state(state)
 }

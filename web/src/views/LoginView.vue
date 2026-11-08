@@ -179,6 +179,10 @@ async function handleLogin() {
   box-shadow: 0 20px 40px rgba(2, 6, 23, 0.6);
 }
 
+[data-theme="light"] .login-card {
+  box-shadow: 0 20px 40px rgba(2, 6, 23, 0.1);
+}
+
 .login-card__header {
   text-align: center;
   margin-bottom: 32px;

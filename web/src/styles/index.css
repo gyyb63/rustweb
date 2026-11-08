@@ -1,4 +1,29 @@
-:root {
+:root,
+[data-theme="light"] {
+  /* 默认浅色主题 */
+  --bc-page: #f8fafc;
+  --bc-surface: #ffffff;
+  --bc-surface-hover: #f1f5f9;
+  --bc-border: #e2e8f0;
+  --bc-border-strong: #cbd5e1;
+
+  --bc-text: #0f172a;
+  --bc-text-secondary: #475569;
+  --bc-text-muted: #64748b;
+
+  /* 品牌色（emerald → teal 渐变） */
+  --bc-brand: #10b981;
+  --bc-brand-strong: #059669;
+  --bc-brand-soft: rgba(16, 185, 129, 0.1);
+  --bc-brand-gradient: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
+
+  --bc-radius: 16px;
+  --bc-radius-sm: 8px;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
   /* 深色中性色（对齐 slate 色阶） */
   --bc-page: #020617;
   --bc-surface: #0f172a;

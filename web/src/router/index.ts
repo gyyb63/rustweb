@@ -36,6 +36,42 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '药材库存管理', requiresAuth: true },
   },
   {
+    path: '/supplier',
+    name: 'supplier',
+    component: () => import('@/views/SupplierView.vue'),
+    meta: { title: '供应商管理', requiresAuth: true },
+  },
+  {
+    path: '/customer',
+    name: 'customer',
+    component: () => import('@/views/CustomerView.vue'),
+    meta: { title: '客户管理', requiresAuth: true },
+  },
+  {
+    path: '/purchase',
+    name: 'purchase',
+    component: () => import('@/views/PurchaseView.vue'),
+    meta: { title: '采购订单管理', requiresAuth: true },
+  },
+  {
+    path: '/sale',
+    name: 'sale',
+    component: () => import('@/views/SaleView.vue'),
+    meta: { title: '销售订单管理', requiresAuth: true },
+  },
+  {
+    path: '/quality',
+    name: 'quality',
+    component: () => import('@/views/QualityView.vue'),
+    meta: { title: '质量检验管理', requiresAuth: true },
+  },
+  {
+    path: '/herb-base',
+    name: 'herbBase',
+    component: () => import('@/views/HerbBaseView.vue'),
+    meta: { title: '药材基本信息', requiresAuth: true },
+  },
+  {
     path: '/prescription',
     name: 'prescription',
     component: () => import('@/views/PrescriptionView.vue'),

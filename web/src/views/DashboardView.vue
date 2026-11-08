@@ -105,6 +105,11 @@ const TREND_TONE_CLASS: Record<StatTrendTone, string> = {
   box-shadow: 0 12px 24px rgba(2, 6, 23, 0.4);
 }
 
+[data-theme="light"] .stat-card:hover {
+  background: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 12px 24px rgba(2, 6, 23, 0.1);
+}
+
 .stat-card::before {
   content: '';
   position: absolute;

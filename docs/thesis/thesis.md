@@ -131,9 +131,9 @@
 | FR-02 | 令牌刷新 | 已实现 | refresh token 换取新 access token |
 | FR-03 | 用户登出 | 已实现 | 内存黑名单使 access token 失效 |
 | FR-04 | 当前用户信息查询 | 已实现 | `/auth/me`，认证中间件保护 |
-| FR-05 | 基于角色的访问控制 | 部分实现 | `/auth/admin-only` 演示端点；业务接口待扩展 |
+| FR-05 | 基于角色的访问控制 | 已实现 | 登录时写入 roles/permissions；herb 写接口使用 `herb:manage` 策略，`/auth/admin-only` 为演示端点 |
 | FR-06 | 用户注册 | 规划中 | 后端 `RegisterRequest` 已定义，路由未挂载 |
-| FR-07 | 药材分类/药材管理等业务功能 | 规划中 | `herb/` 模块占位，数据库表已建 |
+| FR-07 | 药材分类/药材管理等业务功能 | 已实现 | `src/modules/herb/` 提供产地/分类/品种/关联 CRUD，写接口需认证 + `herb:manage` |
 
 ### 3.2 非功能需求
 
@@ -154,18 +154,18 @@
 > **撰写要求**：给出总体架构图（图 4-1），并说明各层职责。以下为已核实事实，可在此基础上绘制与展开。
 
 - 总体架构：前端（Vue 3 SPA，Vite 构建）→ HTTP/JSON（经 Nginx/Vite 代理）→ 后端（Axum + 拦截器中间件）→ MySQL。
-- 后端分层（已核实）：`src/lib.rs` 装配启动 → `src/myconfig/`（配置层）→ `src/interceptors/`（认证/权限/日志/错误中间件）→ `src/login/`（业务六层：entity/repository/model/service/handler/mod）→ `src/utils/`（响应包装、JWT、黑名单）。
+- 后端分层（已核实）：`src/lib.rs` 装配启动 → `src/app.rs` 路由装配 → `src/config/`（配置层）→ `src/middleware/`（认证/权限/日志中间件）→ `src/modules/auth/`（业务六层：entity/repository/model/service/handler/mod）→ `src/shared/`（响应包装、统一错误、JWT、黑名单、分页）。
 - 事实来源：`src/` 目录结构与 `PROJECT_STRUCTURE.md`。
 
 ### 4.2 功能模块划分
 
 | 模块 | 位置 | 职责 | 状态 |
 |---|---|---|---|
-| 配置模块 | `src/myconfig/` | server/db/jwt/log 配置加载（Lazy 单例） | 已实现 |
-| 认证模块 | `src/login/` | 登录/刷新/登出/当前用户 | 已实现 |
-| 拦截器模块 | `src/interceptors/` | 认证、RBAC、请求日志、统一错误 | 已实现 |
-| 工具模块 | `src/utils/` | JWT 签发校验、黑名单、响应包装 | 已实现 |
-| 药材业务模块 | `src/herb/` | 药材分类/药材等业务（规划） | 占位 |
+| 配置模块 | `src/config/` | server/db/jwt/log 配置加载（Lazy 单例） | 已实现 |
+| 认证模块 | `src/modules/auth/` | 登录/刷新/登出/当前用户 | 已实现 |
+| 中间件模块 | `src/middleware/` | 认证、RBAC、请求日志 | 已实现 |
+| 共享内核 | `src/shared/` | 统一响应/错误、JWT、黑名单、分页 | 已实现 |
+| 药材业务模块 | `src/modules/herb/` | 产地/分类/品种/关联 CRUD | 已实现 |
 | 前端应用 | `web/` | 登录/仪表盘/个人中心/管理页 | 已实现 |
 
 ### 4.3 数据库设计
@@ -173,7 +173,7 @@
 > **撰写要求**：给出 E-R 图（图 4-2）与每张表的字段说明表（表 4-1 ~ 表 4-n）；字段类型与建表脚本一致，事实来源 `sql/user.sql`、`sql/herb.sql`。
 
 - 用户权限域（已实现）：`sys_user`、`sys_role`、`sys_user_role`（用户-角色多对多）。
-- 药材业务域（已建表，待开发）：`herb_origin`（产地）、`herb_category`（分类，自关联树形）、`herb_material`（药材）、`herb_origin_material`（产地-药材关联）。
+- 药材业务域（已实现）：`herb_origin`（产地）、`herb_category`（分类，自关联树形）、`herb_material`（药材）、`herb_origin_material`（产地-药材关联）。
 
 ### 4.4 接口设计
 
@@ -187,11 +187,13 @@
 | GET | `/auth/me` | auth 中间件 | 当前用户信息 |
 | GET | `/auth/admin-only` | auth + permission | RBAC 演示接口（仅 admin） |
 
+> 药材接口（已实现）：`/api/herb/origin`、`/api/herb/category`、`/api/herb/material`、`/api/herb/origin-material`；查询接口公开，写操作需认证 + `herb:manage` 权限。
+
 ---
 
 ## 第5章 研究方法与系统实现
 
-> **撰写要求**：本章是论文核心，按"设计思想 → 关键代码 → 实现说明"组织；代码引用须给出源文件相对路径（如 `src/login/service.rs`），代码块数量适度，关键逻辑配流程图/时序图（编号规则见 UPDATE_POLICY.md 第 5.3 节）。
+> **撰写要求**：本章是论文核心，按"设计思想 → 关键代码 → 实现说明"组织；代码引用须给出源文件相对路径（如 `src/modules/auth/service.rs`），代码块数量适度，关键逻辑配流程图/时序图（编号规则见 UPDATE_POLICY.md 第 5.3 节）。
 
 ### 5.1 技术路线
 
@@ -287,7 +289,7 @@
 
 ### 附录A 关键配置与核心代码（节选）
 
-- `config.yml` 服务配置节选；`src/utils/jwt.rs` 与 `src/interceptors/auth.rs` 核心逻辑节选。
+- `config.yml` 服务配置节选；`src/shared/jwt.rs` 与 `src/middleware/auth.rs` 核心逻辑节选。
 
 ### 附录B 数据库建表脚本
 

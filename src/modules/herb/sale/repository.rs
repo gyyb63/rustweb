@@ -1,0 +1,104 @@
+//! 销售数据访问层
+
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
+use crate::modules::herb::sale::entity::{
+    sale_order, sale_item,
+};
+use sale_order::{ActiveModel as OrderActiveModel, Column as OrderColumn, Entity as OrderEntity};
+use sale_item::{ActiveModel as ItemActiveModel, Column as ItemColumn, Entity as ItemEntity};
+
+pub struct SaleRepository;
+
+impl SaleRepository {
+    // ========== 销售订单 (SaleOrder) ==========
+
+    /// 根据 ID 查询订单
+    pub async fn find_order_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<sale_order::Model>, DbErr> {
+        OrderEntity::find_by_id(id).one(db).await
+    }
+
+    /// 根据单号查询订单
+    pub async fn find_order_by_code(db: &DatabaseConnection, code: &str) -> Result<Option<sale_order::Model>, DbErr> {
+        OrderEntity::find()
+            .filter(OrderColumn::OrderCode.eq(code))
+            .one(db)
+            .await
+    }
+
+    /// 分页列表查询订单
+    pub async fn find_order_page(
+        db: &DatabaseConnection,
+        page: u64,
+        page_size: u64,
+        keyword: Option<&str>,
+        customer_id: Option<i32>,
+        status: Option<i32>,
+    ) -> Result<(Vec<sale_order::Model>, u64), DbErr> {
+        let mut query = OrderEntity::find();
+
+        if let Some(kw) = keyword {
+            query = query.filter(OrderColumn::OrderCode.contains(kw));
+        }
+        if let Some(cid) = customer_id {
+            query = query.filter(OrderColumn::CustomerId.eq(cid));
+        }
+        if let Some(st) = status {
+            query = query.filter(OrderColumn::Status.eq(st));
+        }
+
+        let total = query.clone().count(db).await?;
+        let items = query
+            .order_by_desc(OrderColumn::Id)
+            .offset((page.saturating_sub(1)) * page_size)
+            .limit(page_size)
+            .all(db)
+            .await?;
+
+        Ok((items, total))
+    }
+
+    /// 获取订单下的所有明细
+    pub async fn find_items_by_order(db: &DatabaseConnection, order_id: i32) -> Result<Vec<sale_item::Model>, DbErr> {
+        ItemEntity::find()
+            .filter(ItemColumn::OrderId.eq(order_id))
+            .order_by_asc(ItemColumn::Id)
+            .all(db)
+            .await
+    }
+
+    /// 创建订单并返回插入 ID
+    pub async fn insert_order(
+        db: &DatabaseConnection,
+        model: sale_order::Model,
+    ) -> Result<sea_orm::InsertResult<OrderActiveModel>, DbErr> {
+        let active: OrderActiveModel = model.into();
+        OrderEntity::insert(active).exec(db).await
+    }
+
+    /// 创建明细
+    pub async fn insert_item(
+        db: &DatabaseConnection,
+        model: sale_item::Model,
+    ) -> Result<sea_orm::InsertResult<ItemActiveModel>, DbErr> {
+        let active: ItemActiveModel = model.into();
+        ItemEntity::insert(active).exec(db).await
+    }
+
+    /// 更新订单
+    pub async fn update_order(db: &DatabaseConnection, id: i32, model: sale_order::Model) -> Result<(), DbErr> {
+        let mut active: OrderActiveModel = model.into();
+        active.id = sea_orm::ActiveValue::Set(id);
+        active.update(db).await?;
+        Ok(())
+    }
+
+    /// 删除订单及其明细
+    pub async fn delete_order(db: &DatabaseConnection, id: i32) -> Result<(), DbErr> {
+        ItemEntity::delete_many()
+            .filter(ItemColumn::OrderId.eq(id))
+            .exec(db)
+            .await?;
+        OrderEntity::delete_by_id(id).exec(db).await?;
+        Ok(())
+    }
+}
