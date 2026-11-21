@@ -1,3 +1,4 @@
+-- Active: 1789960560307@@127.0.0.1@3306@herb
 
 
 use herb;
@@ -7,15 +8,16 @@ use herb;
 drop table if exists sys_user;
 create table sys_user(
     id int auto_increment primary key comment "主键id",
-    username varchar(255) unique comment "用户名唯一",
-    password varchar(255) comment "密码(bcrypt哈希)",
+    username varchar(255) not null unique comment "用户名唯一",
+    password varchar(255) not null comment "密码(bcrypt哈希)",
     email varchar(255) unique comment "邮箱",
     phone varchar(20) unique comment "手机号",
     status int default 1 comment "状态,1=正常,其他=禁用",
     name varchar(255) comment "真实姓名",
     create_time datetime default now() comment "创建时间",
-    update_time datetime default now() comment "更新时间"
+    update_time datetime default now() on update now() comment "更新时间"
 )comment "用户表";
+
 
 -- 角色表
 drop table if exists sys_role;
