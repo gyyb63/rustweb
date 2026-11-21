@@ -9,11 +9,11 @@ export interface CrudField {
   /** 表单标签 */
   label: string
   /** 控件类型，默认 text */
-  type?: 'text' | 'number' | 'select'
+  type?: 'text' | 'password' | 'number' | 'select'
   /** 是否必填 */
   required?: boolean
-  /** select 的选项 */
-  options?: Array<{ value: string | number; label: string }>
+  /** select 的选项；value 为 null 表示"未分配/清空" */
+  options?: Array<{ value: string | number | null; label: string }>
   /** 输入提示 */
   placeholder?: string
   /** 数字精度，默认 2 */
@@ -111,6 +111,14 @@ function close() {
           v-model="form[field.key] as number"
           :min="0"
           :precision="field.precision ?? 2"
+        />
+        <el-input
+          v-else-if="field.type === 'password'"
+          v-model="form[field.key] as string"
+          type="password"
+          show-password
+          autocomplete="new-password"
+          :placeholder="field.placeholder"
         />
         <el-input v-else v-model="form[field.key] as string" :placeholder="field.placeholder" />
       </el-form-item>
