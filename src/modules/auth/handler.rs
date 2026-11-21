@@ -5,6 +5,7 @@
 //! 由 axum 的 `Result<T, E>: IntoResponse` 实现映射为对应 HTTP 状态码。
 
 use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::{Extension, Json};
 
 use crate::middleware::AuthUser;
@@ -18,11 +19,31 @@ use crate::shared::{ApiError, AppState, Rapi};
 /// - 返回: 成功时 Rapi<LoginResponse>（令牌对 + 用户信息）
 pub async fn login(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(data): Json<LoginRequest>,
 ) -> Result<Rapi<LoginResponse>, ApiError> {
-    Ok(Rapi::chenggon(
-        login_service(&state.db, &state.login_guard, data).await?,
-    ))
+    // 登录结果同时写入登录日志（best-effort），账号用于反查用户 ID
+    let username = data.username.trim().to_string();
+    let result = login_service(&state.db, &state.login_guard, data).await;
+    match &result {
+        Ok(_) => {
+            crate::modules::user::handler::record_login_from_headers(
+                &state, &headers, &username, true, None,
+            )
+            .await;
+        }
+        Err(e) => {
+            crate::modules::user::handler::record_login_from_headers(
+                &state,
+                &headers,
+                &username,
+                false,
+                Some(e.msg().to_string()),
+            )
+            .await;
+        }
+    }
+    Ok(Rapi::chenggon(result?))
 }
 
 /// POST /auth/refresh 令牌刷新接口（公开）

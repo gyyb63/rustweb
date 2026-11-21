@@ -6,3 +6,4 @@
 
 pub mod auth;
 pub mod herb;
+pub mod user;

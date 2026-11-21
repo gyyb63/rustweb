@@ -11,13 +11,15 @@ use crate::shared::AppState;
 
 /// 构建应用路由
 ///
-/// - `/auth/*`      → `modules::auth`
-/// - `/api/herb/*`  → `modules::herb`
+/// - `/auth/*`       → `modules::auth`
+/// - `/api/herb/*`   → `modules::herb`
+/// - `/api/admin/*`  → `modules::user`（用户管理，admin-only）
 /// - 全局请求日志中间件
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .nest("/auth", modules::auth::routes(state.clone()))
         .nest("/api/herb", modules::herb::routes(state.clone()))
+        .nest("/api/admin", modules::user::routes(state.clone()))
         .layer(middleware::from_fn(request_logger))
         .with_state(state)
 }
