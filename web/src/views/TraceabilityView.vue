@@ -117,7 +117,8 @@ function reset() {
   <div>
     <PageHeader title="批次溯源" description="按批次查询药材的产地、供应商、质检结果与流向。">
       <template #action>
-        <el-button type="primary">
+        <el-tag type="warning" effect="plain">演示数据</el-tag>
+        <el-button type="primary" disabled>
           <ScanLine class="btn-icon" :size="16" :stroke-width="2.2" />
           扫码溯源
         </el-button>

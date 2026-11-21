@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface CustomerItem {
   id: number
@@ -56,34 +56,31 @@ export interface UpdateCustomerRequest {
 }
 
 /** 获取客户列表（分页） */
-export function listCustomers(params: CustomerQueryParams = {}) {
-  return request.get<CustomerPageResponse>('/api/herb/customer', { params })
+export function listCustomers(params: CustomerQueryParams = {}): Promise<CustomerPageResponse> {
+  return http.get<CustomerPageResponse>('/api/herb/customer', { params })
 }
 
 /** 获取客户详情 */
-export function getCustomer(id: number) {
-  return request.get<CustomerItem>(`/api/herb/customer/${id}`)
+export function getCustomer(id: number): Promise<CustomerItem> {
+  return http.get<CustomerItem>(`/api/herb/customer/${id}`)
 }
 
 /** 创建客户 */
-export function createCustomer(data: CreateCustomerRequest) {
-  return request.post<CustomerItem>('/api/herb/customer', data)
+export function createCustomer(data: CreateCustomerRequest): Promise<CustomerItem> {
+  return http.post<CustomerItem>('/api/herb/customer', data)
 }
 
 /** 更新客户 */
-export function updateCustomer(
-  id: number,
-  data: UpdateCustomerRequest,
-) {
-  return request.put<CustomerItem>(`/api/herb/customer/${id}`, data)
+export function updateCustomer(id: number, data: UpdateCustomerRequest): Promise<CustomerItem> {
+  return http.put<CustomerItem>(`/api/herb/customer/${id}`, data)
 }
 
 /** 删除客户 */
-export function deleteCustomer(id: number) {
-  return request.delete(`/api/herb/customer/${id}`)
+export function deleteCustomer(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/customer/${id}`)
 }
 
 /** 获取客户选项（用于下拉） */
 export function listCustomerOptions(): Promise<CustomerOption[]> {
-  return request.get<CustomerOption[]>('/api/herb/customer/options') as unknown as Promise<CustomerOption[]>
+  return http.get<CustomerOption[]>('/api/herb/customer/options')
 }

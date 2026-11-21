@@ -52,7 +52,8 @@ function reset() {
   <div>
     <PageHeader title="用户管理" description="管理后台账号、角色权限与启用状态。">
       <template #action>
-        <el-button type="primary">
+        <el-tag type="warning" effect="plain">演示数据</el-tag>
+        <el-button type="primary" disabled>
           <Plus class="btn-icon" :size="16" :stroke-width="2.2" />
           新增用户
         </el-button>
@@ -129,9 +130,9 @@ function reset() {
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary">编辑</el-button>
-            <el-button link type="primary">重置密码</el-button>
-            <el-button link class="row-actions__danger">
+            <el-button link type="primary" disabled>编辑</el-button>
+            <el-button link type="primary" disabled>重置密码</el-button>
+            <el-button link class="row-actions__danger" disabled>
               {{ row.status === '启用' ? '停用' : '启用' }}
             </el-button>
           </div>

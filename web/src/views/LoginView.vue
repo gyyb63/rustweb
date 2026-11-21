@@ -22,9 +22,11 @@
       <el-form
         ref="formRef"
         :model="form"
+        :rules="rules"
         label-position="top"
         label-width="auto"
         class="login-form"
+        @keyup.enter="handleLogin"
       >
         <el-form-item label="账号" prop="username">
           <el-input
@@ -67,13 +69,16 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Leaf } from '@lucide/vue'
 import { ElMessage } from 'element-plus'
+import type { FormRules } from 'element-plus'
 import { login } from '@/api/auth'
+import { setTokens } from '@/utils/token'
 
 const LeafIcon = Leaf
 const router = useRouter()
+const route = useRoute()
 const formRef = ref<InstanceType<typeof import('element-plus')['ElForm']>>()
 
 const loading = ref(false)
@@ -82,6 +87,22 @@ const form = ref({
   password: '',
 })
 
+/** 表单校验规则：账号与密码必填 */
+const rules: FormRules = {
+  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+}
+
+/** 只允许站内路径，避免 redirect 参数被用于开放重定向 */
+function resolveRedirect(): string {
+  const target = route.query.redirect
+  if (typeof target !== 'string') return '/dashboard'
+  if (!target.startsWith('/') || target.startsWith('//') || target.startsWith('/login')) {
+    return '/dashboard'
+  }
+  return target
+}
+
 async function handleLogin() {
   await formRef.value?.validate(async (valid) => {
     if (!valid) return
@@ -89,12 +110,11 @@ async function handleLogin() {
     loading.value = true
     try {
       const res = await login(form.value)
-      localStorage.setItem('access_token', res.access_token)
-      localStorage.setItem('refresh_token', res.refresh_token)
+      setTokens(res.access_token, res.refresh_token)
       ElMessage.success(`欢迎，${res.user.username}`)
-      void router.push('/')
+      void router.push(resolveRedirect())
     } catch (err: any) {
-      ElMessage.error(err?.response?.data?.msg || err?.msg || '登录失败')
+      ElMessage.error(err?.message || '登录失败')
     } finally {
       loading.value = false
     }

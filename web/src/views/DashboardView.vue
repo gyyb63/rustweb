@@ -1,6 +1,43 @@
 <script setup lang="ts">
-import { STAT_CARDS } from '@/data/dashboard'
-import type { StatIconTone, StatTrendTone } from '@/data/dashboard'
+import { onMounted, ref } from 'vue'
+import { buildStatCards, type DashboardCounts, type StatCard, type StatIconTone, type StatTrendTone } from '@/data/dashboard'
+import { listMaterials } from '@/api/material'
+import { listInventory } from '@/api/inventory'
+import { listPurchaseOrders } from '@/api/purchase'
+import { listSaleOrders } from '@/api/sale'
+
+const loading = ref(false)
+const cards = ref<StatCard[]>(buildStatCards({
+  materials: null,
+  inventory: null,
+  purchase: null,
+  sale: null,
+}))
+
+/** 用各列表接口的分页总数汇总为工作台指标 */
+async function loadStats() {
+  loading.value = true
+  const counts: DashboardCounts = {
+    materials: null,
+    inventory: null,
+    purchase: null,
+    sale: null,
+  }
+  const [materials, inventory, purchase, sale] = await Promise.allSettled([
+    listMaterials({ page: 1, page_size: 1 }),
+    listInventory({ page: 1, page_size: 1 }),
+    listPurchaseOrders({ page: 1, page_size: 1 }),
+    listSaleOrders({ page: 1, page_size: 1 }),
+  ])
+  if (materials.status === 'fulfilled') counts.materials = materials.value.total
+  if (inventory.status === 'fulfilled') counts.inventory = inventory.value.total
+  if (purchase.status === 'fulfilled') counts.purchase = purchase.value.total
+  if (sale.status === 'fulfilled') counts.sale = sale.value.total
+  cards.value = buildStatCards(counts)
+  loading.value = false
+}
+
+onMounted(() => void loadStats())
 
 const ICON_TONE_CLASS: Record<StatIconTone, string> = {
   emerald: 'stat-card__icon--emerald',
@@ -21,11 +58,14 @@ const TREND_TONE_CLASS: Record<StatTrendTone, string> = {
   <div>
     <header class="dashboard__header">
       <h1 class="dashboard__title">工作台</h1>
-      <p class="dashboard__desc">欢迎回来，这里是本草云今日的运营概览。</p>
+      <p class="dashboard__desc">
+        欢迎回来，这里是基于业务数据的运营概览。
+        <span v-if="loading" class="dashboard__loading">正在更新统计…</span>
+      </p>
     </header>
 
     <section aria-label="关键指标" class="dashboard__grid">
-      <article v-for="card in STAT_CARDS" :key="card.key" class="stat-card">
+      <article v-for="card in cards" :key="card.key" class="stat-card">
         <div class="stat-card__header">
           <span class="stat-card__icon" :class="ICON_TONE_CLASS[card.iconTone]">
             <component :is="card.icon" :size="20" :stroke-width="2.1" />
@@ -63,6 +103,11 @@ const TREND_TONE_CLASS: Record<StatTrendTone, string> = {
   margin: 6px 0 0;
   font-size: 14px;
   color: var(--bc-text-secondary);
+}
+
+.dashboard__loading {
+  margin-left: 8px;
+  color: var(--bc-brand);
 }
 
 .dashboard__grid {

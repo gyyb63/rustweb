@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface SupplierItem {
   id: number
@@ -59,34 +59,31 @@ export interface UpdateSupplierRequest {
 }
 
 /** 获取供应商列表（分页） */
-export function listSuppliers(params: SupplierQueryParams = {}) {
-  return request.get<SupplierPageResponse>('/api/herb/supplier', { params })
+export function listSuppliers(params: SupplierQueryParams = {}): Promise<SupplierPageResponse> {
+  return http.get<SupplierPageResponse>('/api/herb/supplier', { params })
 }
 
 /** 获取供应商详情 */
-export function getSupplier(id: number) {
-  return request.get<SupplierItem>(`/api/herb/supplier/${id}`)
+export function getSupplier(id: number): Promise<SupplierItem> {
+  return http.get<SupplierItem>(`/api/herb/supplier/${id}`)
 }
 
 /** 创建供应商 */
-export function createSupplier(data: CreateSupplierRequest) {
-  return request.post<SupplierItem>('/api/herb/supplier', data)
+export function createSupplier(data: CreateSupplierRequest): Promise<SupplierItem> {
+  return http.post<SupplierItem>('/api/herb/supplier', data)
 }
 
 /** 更新供应商 */
-export function updateSupplier(
-  id: number,
-  data: UpdateSupplierRequest,
-) {
-  return request.put<SupplierItem>(`/api/herb/supplier/${id}`, data)
+export function updateSupplier(id: number, data: UpdateSupplierRequest): Promise<SupplierItem> {
+  return http.put<SupplierItem>(`/api/herb/supplier/${id}`, data)
 }
 
 /** 删除供应商 */
-export function deleteSupplier(id: number) {
-  return request.delete(`/api/herb/supplier/${id}`)
+export function deleteSupplier(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/supplier/${id}`)
 }
 
 /** 获取供应商选项（用于下拉） */
 export function listSupplierOptions(): Promise<SupplierOption[]> {
-  return request.get<SupplierOption[]>('/api/herb/supplier/options') as unknown as Promise<SupplierOption[]>
+  return http.get<SupplierOption[]>('/api/herb/supplier/options')
 }

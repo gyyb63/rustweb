@@ -52,7 +52,8 @@ function reset() {
       description="跟踪处方从开方到调剂完成的处理进度与药师分配。"
     >
       <template #action>
-        <el-button type="primary">
+        <el-tag type="warning" effect="plain">演示数据</el-tag>
+        <el-button type="primary" disabled>
           <Plus class="btn-icon" :size="16" :stroke-width="2.2" />
           新建调剂单
         </el-button>
@@ -137,10 +138,10 @@ function reset() {
       <el-table-column label="操作" width="160" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary">
+            <el-button link type="primary" disabled>
               {{ row.status === '待调剂' ? '开始调剂' : '查看详情' }}
             </el-button>
-            <el-button link class="row-actions__danger">打印</el-button>
+            <el-button link class="row-actions__danger" disabled>打印</el-button>
           </div>
         </template>
       </el-table-column>

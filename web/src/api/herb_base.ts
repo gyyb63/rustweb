@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface HerbBaseItem {
   id: number
@@ -63,34 +63,31 @@ export interface UpdateHerbBaseRequest {
 }
 
 /** 获取药材基本信息列表（分页） */
-export function listHerbBases(params: HerbBaseQueryParams = {}) {
-  return request.get<HerbBasePageResponse>('/api/herb/herb_base', { params })
+export function listHerbBases(params: HerbBaseQueryParams = {}): Promise<HerbBasePageResponse> {
+  return http.get<HerbBasePageResponse>('/api/herb/herb_base', { params })
 }
 
 /** 获取药材基本信息详情 */
-export function getHerbBase(id: number) {
-  return request.get<HerbBaseItem>(`/api/herb/herb_base/${id}`)
+export function getHerbBase(id: number): Promise<HerbBaseItem> {
+  return http.get<HerbBaseItem>(`/api/herb/herb_base/${id}`)
 }
 
 /** 创建药材基本信息 */
-export function createHerbBase(data: CreateHerbBaseRequest) {
-  return request.post<HerbBaseItem>('/api/herb/herb_base', data)
+export function createHerbBase(data: CreateHerbBaseRequest): Promise<HerbBaseItem> {
+  return http.post<HerbBaseItem>('/api/herb/herb_base', data)
 }
 
 /** 更新药材基本信息 */
-export function updateHerbBase(
-  id: number,
-  data: UpdateHerbBaseRequest,
-) {
-  return request.put<HerbBaseItem>(`/api/herb/herb_base/${id}`, data)
+export function updateHerbBase(id: number, data: UpdateHerbBaseRequest): Promise<HerbBaseItem> {
+  return http.put<HerbBaseItem>(`/api/herb/herb_base/${id}`, data)
 }
 
 /** 删除药材基本信息 */
-export function deleteHerbBase(id: number) {
-  return request.delete(`/api/herb/herb_base/${id}`)
+export function deleteHerbBase(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/herb_base/${id}`)
 }
 
 /** 获取药材基本信息选项（用于下拉） */
 export function listHerbBaseOptions(): Promise<HerbBaseOption[]> {
-  return request.get<HerbBaseOption[]>('/api/herb/herb_base/options') as unknown as Promise<HerbBaseOption[]>
+  return http.get<HerbBaseOption[]>('/api/herb/herb_base/options')
 }

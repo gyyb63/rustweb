@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Leaf, TrendingDown, TrendingUp } from '@lucide/vue'
+import { Activity, Boxes, ClipboardList, Leaf, ShoppingCart } from '@lucide/vue'
 import type { LucideIcon } from '@lucide/vue'
 
 export type StatIconTone = 'emerald' | 'amber' | 'teal' | 'slate'
@@ -16,50 +16,76 @@ export interface StatCard {
   trendTone: StatTrendTone
 }
 
-/** 工作台统计卡片：数值与趋势均为示例数据 */
-export const STAT_CARDS: StatCard[] = [
+/** 工作台统计口径：数量来自各业务列表接口的分页总数 */
+export interface DashboardCounts {
+  /** 药材品种数 */
+  materials: number | null
+  /** 库存批次数 */
+  inventory: number | null
+  /** 采购订单数 */
+  purchase: number | null
+  /** 销售订单数 */
+  sale: number | null
+}
+
+/** 单个统计项的展示配置 */
+const CARD_DEFS: Array<{
+  key: keyof DashboardCounts
+  label: string
+  unit: string
+  icon: LucideIcon
+  iconTone: StatIconTone
+  trendTone: StatTrendTone
+}> = [
   {
-    key: 'total',
-    label: '药材总数量',
-    value: '12,860',
-    unit: '味',
+    key: 'materials',
+    label: '药材品种总数',
+    unit: '种',
     icon: Leaf,
     iconTone: 'emerald',
-    trendIcon: TrendingUp,
-    trendText: '较上月 +2.4%',
     trendTone: 'emerald',
   },
   {
-    key: 'warning',
-    label: '库存预警数量',
-    value: '23',
-    unit: '味',
-    icon: AlertTriangle,
+    key: 'inventory',
+    label: '库存批次总数',
+    unit: '批',
+    icon: Boxes,
     iconTone: 'amber',
-    trendIcon: AlertTriangle,
-    trendText: '低于安全库存，需及时补货',
     trendTone: 'amber',
   },
   {
-    key: 'inbound',
-    label: '本月入库数量',
-    value: '486',
-    unit: '批',
-    icon: ArrowDownToLine,
+    key: 'purchase',
+    label: '采购订单总数',
+    unit: '单',
+    icon: ClipboardList,
     iconTone: 'teal',
-    trendIcon: TrendingUp,
-    trendText: '较上月 +8.1%',
     trendTone: 'teal',
   },
   {
-    key: 'outbound',
-    label: '本月出库数量',
-    value: '412',
-    unit: '批',
-    icon: ArrowUpFromLine,
+    key: 'sale',
+    label: '销售订单总数',
+    unit: '单',
+    icon: ShoppingCart,
     iconTone: 'slate',
-    trendIcon: TrendingDown,
-    trendText: '较上月 -3.2%',
     trendTone: 'slate',
   },
 ]
+
+/**
+ * 根据实时统计结果生成卡片配置
+ *
+ * 接口失败时对应值为 null，展示为“—”，不伪造数字或环比趋势。
+ */
+export function buildStatCards(counts: DashboardCounts): StatCard[] {
+  return CARD_DEFS.map((def) => ({
+    key: def.key,
+    label: def.label,
+    value: counts[def.key] === null ? '—' : String(counts[def.key]),
+    unit: counts[def.key] === null ? '' : def.unit,
+    icon: def.icon,
+    iconTone: def.iconTone,
+    trendIcon: Activity,
+    trendText: counts[def.key] === null ? '数据加载失败' : '当前累计',
+    trendTone: def.trendTone,
+  }))
+}

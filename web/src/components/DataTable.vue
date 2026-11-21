@@ -6,6 +6,8 @@ defineProps<{
   rowKey?: string
   /** 空数据文案 */
   emptyText?: string
+  /** 是否正在加载（传递给 el-table 显示 loading 遮罩） */
+  loading?: boolean
 }>()
 </script>
 
@@ -15,6 +17,7 @@ defineProps<{
       :data="data"
       :row-key="rowKey"
       :empty-text="emptyText"
+      :loading="loading"
       class="data-table__table"
       style="width: 100%"
     >

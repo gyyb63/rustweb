@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface PurchaseItemRow {
   id: number
@@ -78,34 +78,36 @@ export interface UpdatePurchaseOrderRequest {
 }
 
 /** 获取采购订单列表（分页） */
-export function listPurchaseOrders(params: PurchaseOrderQueryParams = {}) {
-  return request.get<PurchaseOrderPageResponse>('/api/herb/purchase', { params })
+export function listPurchaseOrders(
+  params: PurchaseOrderQueryParams = {},
+): Promise<PurchaseOrderPageResponse> {
+  return http.get<PurchaseOrderPageResponse>('/api/herb/purchase', { params })
 }
 
 /** 获取采购订单详情（含明细） */
-export function getPurchaseOrder(id: number) {
-  return request.get<PurchaseOrderItem>(`/api/herb/purchase/${id}`)
+export function getPurchaseOrder(id: number): Promise<PurchaseOrderItem> {
+  return http.get<PurchaseOrderItem>(`/api/herb/purchase/${id}`)
 }
 
 /** 创建采购订单（含明细） */
-export function createPurchaseOrder(data: CreatePurchaseOrderRequest) {
-  return request.post<PurchaseOrderItem>('/api/herb/purchase', data)
+export function createPurchaseOrder(data: CreatePurchaseOrderRequest): Promise<PurchaseOrderItem> {
+  return http.post<PurchaseOrderItem>('/api/herb/purchase', data)
 }
 
 /** 更新采购订单 */
 export function updatePurchaseOrder(
   id: number,
   data: UpdatePurchaseOrderRequest,
-) {
-  return request.put<PurchaseOrderItem>(`/api/herb/purchase/${id}`, data)
+): Promise<PurchaseOrderItem> {
+  return http.put<PurchaseOrderItem>(`/api/herb/purchase/${id}`, data)
 }
 
 /** 删除采购订单（级联删除明细） */
-export function deletePurchaseOrder(id: number) {
-  return request.delete(`/api/herb/purchase/${id}`)
+export function deletePurchaseOrder(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/purchase/${id}`)
 }
 
 /** 获取采购订单选项（用于下拉） */
 export function listPurchaseOrderOptions(): Promise<PurchaseOrderOption[]> {
-  return request.get<PurchaseOrderOption[]>('/api/herb/purchase/options') as unknown as Promise<PurchaseOrderOption[]>
+  return http.get<PurchaseOrderOption[]>('/api/herb/purchase/options')
 }

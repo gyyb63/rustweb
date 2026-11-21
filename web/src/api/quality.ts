@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface QualityInspectionItem {
   id: number
@@ -59,34 +59,38 @@ export interface UpdateQualityInspectionRequest {
 }
 
 /** 获取质量检验列表（分页） */
-export function listQualityInspections(params: QualityInspectionQueryParams = {}) {
-  return request.get<QualityInspectionPageResponse>('/api/herb/quality', { params })
+export function listQualityInspections(
+  params: QualityInspectionQueryParams = {},
+): Promise<QualityInspectionPageResponse> {
+  return http.get<QualityInspectionPageResponse>('/api/herb/quality', { params })
 }
 
 /** 获取质量检验详情 */
-export function getQualityInspection(id: number) {
-  return request.get<QualityInspectionItem>(`/api/herb/quality/${id}`)
+export function getQualityInspection(id: number): Promise<QualityInspectionItem> {
+  return http.get<QualityInspectionItem>(`/api/herb/quality/${id}`)
 }
 
 /** 创建质量检验记录 */
-export function createQualityInspection(data: CreateQualityInspectionRequest) {
-  return request.post<QualityInspectionItem>('/api/herb/quality', data)
+export function createQualityInspection(
+  data: CreateQualityInspectionRequest,
+): Promise<QualityInspectionItem> {
+  return http.post<QualityInspectionItem>('/api/herb/quality', data)
 }
 
 /** 更新质量检验记录 */
 export function updateQualityInspection(
   id: number,
   data: UpdateQualityInspectionRequest,
-) {
-  return request.put<QualityInspectionItem>(`/api/herb/quality/${id}`, data)
+): Promise<QualityInspectionItem> {
+  return http.put<QualityInspectionItem>(`/api/herb/quality/${id}`, data)
 }
 
 /** 删除质量检验记录 */
-export function deleteQualityInspection(id: number) {
-  return request.delete(`/api/herb/quality/${id}`)
+export function deleteQualityInspection(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/quality/${id}`)
 }
 
 /** 获取质量检验选项（用于下拉） */
 export function listQualityInspectionOptions(): Promise<QualityInspectionOption[]> {
-  return request.get<QualityInspectionOption[]>('/api/herb/quality/options') as unknown as Promise<QualityInspectionOption[]>
+  return http.get<QualityInspectionOption[]>('/api/herb/quality/options')
 }

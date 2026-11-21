@@ -1,6 +1,41 @@
-import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
+import { ElMessage } from 'element-plus'
+import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './token'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+
+/** 后端统一响应信封 */
+interface ApiEnvelope<T> {
+  code: number
+  msg?: string
+  data: T
+}
+
+/** 刷新接口返回的令牌对 */
+interface TokenPair {
+  access_token: string
+  refresh_token: string
+  token_type?: string
+  expires_in?: number
+}
+
+/** 请求配置：`silent` 抑制全局错误提示，`_retry` 标记已重放一次 */
+export interface RequestConfig extends AxiosRequestConfig {
+  /** 是否抑制全局错误提示（交给页面自行处理） */
+  silent?: boolean
+  /** 内部标记：当前请求是否已因 401 重放过一次 */
+  _retry?: boolean
+}
+
+/** 带业务语义的客户端错误 */
+export interface ClientError extends Error {
+  /** 后端业务码 */
+  code?: number
+  /** HTTP 状态码 */
+  status?: number
+  response?: unknown
+  config?: RequestConfig
+}
 
 const request: AxiosInstance = axios.create({
   baseURL: API_BASE,
@@ -10,10 +45,66 @@ const request: AxiosInstance = axios.create({
   },
 })
 
+/** 同一时刻只允许一个 refresh 请求，其余请求复用同一 Promise */
+let refreshPromise: Promise<string | null> | null = null
+
+/** 是否正在跳转登录页，避免并发 401 重复提示 */
+let redirecting = false
+
+/** 跳转到登录页并带上原始目标地址 */
+function redirectToLogin(): void {
+  clearTokens()
+  if (redirecting || window.location.pathname === '/login') return
+  redirecting = true
+
+  ElMessage.warning('登录已过期，请重新登录')
+  const current = window.location.pathname + window.location.search
+  const base = import.meta.env.BASE_URL || '/'
+  const loginPath = base.endsWith('/') ? `${base}login` : `${base}/login`
+  window.location.assign(`${loginPath}?redirect=${encodeURIComponent(current)}`)
+}
+
+/**
+ * 用 refresh token 换取新令牌对
+ *
+ * 使用裸 axios，避免再次进入本文件的拦截器造成递归；
+ * 返回 null 表示刷新失败（过期/被禁用/网络错误）。
+ */
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) return null
+
+  try {
+    const { data } = await axios.post<ApiEnvelope<TokenPair>>(
+      `${API_BASE}/auth/refresh`,
+      { token: refreshToken },
+      { headers: { 'Content-Type': 'application/json' }, timeout: 10000 },
+    )
+    if (data?.code !== 200 || !data.data?.access_token) return null
+    setTokens(data.data.access_token, data.data.refresh_token)
+    return data.data.access_token
+  } catch {
+    return null
+  }
+}
+
+/** 把 axios / 业务错误统一成带 msg、code、status 的 Error */
+function normalizeError(error: any): ClientError {
+  const response = error?.response
+  const payload = response?.data
+  const message = payload?.msg ?? error?.msg ?? error?.message ?? '请求失败'
+  const result = new Error(message) as ClientError
+  result.code = payload?.code ?? error?.code
+  result.status = response?.status
+  result.response = response
+  result.config = error?.config
+  return result
+}
+
 // 请求拦截器：自动注入 access token
 request.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token')
+    const token = getAccessToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -22,9 +113,9 @@ request.interceptors.request.use(
   (error) => Promise.reject(error),
 )
 
-// 响应拦截器：统一处理 401（token 过期/无效）并返回业务数据
+// 响应拦截器：解包统一信封；401 时静默刷新并重放原请求
 request.interceptors.response.use(
-  (response: AxiosResponse) => {
+  (response) => {
     const { data } = response
 
     // 后端统一信封：{ code, msg, data }
@@ -32,30 +123,70 @@ request.interceptors.response.use(
       if (data.code === 200) {
         return data.data
       }
-      // 业务错误：抛出，由调用方或统一错误处理捕获
-      const err: any = new Error(data.msg ?? '请求失败')
-      err.code = data.code
-      err.response = response
-      return Promise.reject(err)
+      return Promise.reject(
+        normalizeError({
+          msg: data.msg,
+          code: data.code,
+          response,
+          config: response.config,
+        }),
+      )
     }
 
     return data
   },
-  (error) => {
-    const { response } = error
+  async (error) => {
+    const config = error?.config as RequestConfig | undefined
+    const status = error?.response?.status
+    const url = config?.url ?? ''
+    // 登录/刷新/登出不参与自动刷新，避免递归
+    const isAuthCall = url.startsWith('/auth/') || url.startsWith('auth/')
 
-    // 401 未登录/token 过期：清理本地 token 并跳转登录页
-    if (response && response.status === 401) {
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+    if (status === 401 && config && !config._retry && !isAuthCall) {
+      config._retry = true
+      refreshPromise ??= refreshAccessToken().finally(() => {
+        refreshPromise = null
+      })
+      const accessToken = await refreshPromise
+      if (accessToken) {
+        config.headers = {
+          ...(config.headers as Record<string, string>),
+          Authorization: `Bearer ${accessToken}`,
+        }
+        return request(config)
       }
+      redirectToLogin()
+      return Promise.reject(normalizeError(error))
     }
 
-    return Promise.reject(error)
+    const normalized = normalizeError(error)
+    // 登录等认证接口由页面自行提示；其余请求统一在这里反馈错误
+    if (!isAuthCall && !config?.silent) {
+      ElMessage.error(normalized.message)
+    }
+    return Promise.reject(normalized)
   },
 )
 
+/**
+ * 类型化 HTTP 客户端
+ *
+ * 响应拦截器已把 AxiosResponse 解包为 data.data，
+ * 这里用一层薄封装把返回类型收敛成 Promise<T>，避免各 API 文件重复强转。
+ */
+export const http = {
+  get<T>(url: string, config?: RequestConfig): Promise<T> {
+    return request.get(url, config) as unknown as Promise<T>
+  },
+  post<T>(url: string, data?: unknown, config?: RequestConfig): Promise<T> {
+    return request.post(url, data, config) as unknown as Promise<T>
+  },
+  put<T>(url: string, data?: unknown, config?: RequestConfig): Promise<T> {
+    return request.put(url, data, config) as unknown as Promise<T>
+  },
+  delete<T>(url: string, config?: RequestConfig): Promise<T> {
+    return request.delete(url, config) as unknown as Promise<T>
+  },
+}
+
 export { request }
-export type { AxiosRequestConfig }

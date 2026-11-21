@@ -6,9 +6,12 @@ import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SidebarNav from '@/components/SidebarNav.vue'
 import { getMe, logout } from '@/api/auth'
+import { clearTokens, getAccessToken, getRefreshToken } from '@/utils/token'
+import { useTheme } from '@/composables/useTheme'
 
 const route = useRoute()
 const router = useRouter()
+const { theme, syncTheme, toggleTheme } = useTheme()
 
 /** 移动端侧边抽屉是否展开 */
 const drawerVisible = ref(false)
@@ -16,14 +19,11 @@ const drawerVisible = ref(false)
 const activeId = computed(() => String(route.name ?? 'dashboard'))
 const breadcrumbTitle = computed(() => route.meta.title ?? '')
 
-/** 当前主题：'light' | 'dark' */
-const theme = ref<'light' | 'dark'>('light')
-
 /** 当前登录用户 */
 const user = ref<{ username: string; roles: string[] } | null>(null)
 
 async function loadUser() {
-  const token = localStorage.getItem('access_token')
+  const token = getAccessToken()
   if (!token) {
     user.value = null
     return
@@ -47,32 +47,14 @@ function handleNavigate(id: string) {
 }
 
 async function handleLogout() {
-  const token = localStorage.getItem('access_token')
-  if (token) {
-    try {
-      await logout({ token })
-    } catch {
-      // 忽略登出请求失败，本地依然清理
-    }
-  }
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
+  // access 与 refresh 都加入服务端黑名单，避免刷新令牌泄露后继续换发
+  const tokens = [getAccessToken(), getRefreshToken()].filter(
+    (token): token is string => Boolean(token),
+  )
+  await Promise.allSettled(tokens.map((token) => logout({ token })))
+  clearTokens()
   user.value = null
   void router.push('/login')
-}
-
-function toggleTheme() {
-  const next = theme.value === 'light' ? 'dark' : 'light'
-  theme.value = next
-  localStorage.setItem('theme', next)
-
-  const html = document.documentElement
-  html.setAttribute('data-theme', next)
-  if (next === 'dark') {
-    html.classList.add('dark')
-  } else {
-    html.classList.remove('dark')
-  }
 }
 
 watch(
@@ -83,17 +65,7 @@ watch(
 )
 
 onMounted(() => {
-  const saved = localStorage.getItem('theme') as 'light' | 'dark' | null
-  if (saved) {
-    theme.value = saved
-    const html = document.documentElement
-    html.setAttribute('data-theme', saved)
-    if (saved === 'dark') {
-      html.classList.add('dark')
-    } else {
-      html.classList.remove('dark')
-    }
-  }
+  syncTheme()
   loadUser()
 })
 </script>
@@ -171,7 +143,7 @@ onMounted(() => {
 
           <el-dropdown>
             <template #default>
-              <div class="app-shell__account" @click.native>
+              <div class="app-shell__account">
                 <span class="app-shell__avatar">
                   {{ user?.username.slice(0, 1) ?? '管' }}
                 </span>
@@ -184,7 +156,12 @@ onMounted(() => {
             </template>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item divided icon="user" @click="handleNavigate('users')">
+                <el-dropdown-item
+                  v-if="user?.roles.includes('admin')"
+                  divided
+                  icon="user"
+                  @click="handleNavigate('users')"
+                >
                   用户管理
                 </el-dropdown-item>
                 <el-dropdown-item icon="log-out" @click="handleLogout">退出登录</el-dropdown-item>

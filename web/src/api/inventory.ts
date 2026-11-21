@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface InventoryItem {
   id: number
@@ -64,34 +64,31 @@ export interface UpdateInventoryRequest {
 }
 
 /** 获取库存列表（分页） */
-export function listInventory(params: InventoryQueryParams = {}) {
-  return request.get<InventoryPageResponse>('/api/herb/inventory', { params })
+export function listInventory(params: InventoryQueryParams = {}): Promise<InventoryPageResponse> {
+  return http.get<InventoryPageResponse>('/api/herb/inventory', { params })
 }
 
 /** 获取库存详情 */
-export function getInventory(id: number) {
-  return request.get<InventoryItem>(`/api/herb/inventory/${id}`)
+export function getInventory(id: number): Promise<InventoryItem> {
+  return http.get<InventoryItem>(`/api/herb/inventory/${id}`)
 }
 
 /** 创建库存记录 */
-export function createInventory(data: CreateInventoryRequest) {
-  return request.post<InventoryItem>('/api/herb/inventory', data)
+export function createInventory(data: CreateInventoryRequest): Promise<InventoryItem> {
+  return http.post<InventoryItem>('/api/herb/inventory', data)
 }
 
 /** 更新库存记录 */
-export function updateInventory(
-  id: number,
-  data: UpdateInventoryRequest,
-) {
-  return request.put<InventoryItem>(`/api/herb/inventory/${id}`, data)
+export function updateInventory(id: number, data: UpdateInventoryRequest): Promise<InventoryItem> {
+  return http.put<InventoryItem>(`/api/herb/inventory/${id}`, data)
 }
 
 /** 删除库存记录 */
-export function deleteInventory(id: number) {
-  return request.delete(`/api/herb/inventory/${id}`)
+export function deleteInventory(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/inventory/${id}`)
 }
 
 /** 获取库存选项（用于下拉） */
 export function listInventoryOptions(): Promise<InventoryOption[]> {
-  return request.get<InventoryOption[]>('/api/herb/inventory/options') as unknown as Promise<InventoryOption[]>
+  return http.get<InventoryOption[]>('/api/herb/inventory/options')
 }

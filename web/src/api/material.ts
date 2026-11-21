@@ -1,10 +1,17 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface CategoryOption {
   id: number
   category_code: string
   category_name: string
   parent_id: number
+}
+
+/** 后端返回的产地选项（注意字段名是 origin_code / origin_name） */
+export interface OriginOption {
+  id: number
+  origin_code: string
+  origin_name: string
 }
 
 export interface MaterialItem {
@@ -16,7 +23,7 @@ export interface MaterialItem {
   status: number
   create_time: string
   update_time: string
-  origins: Array<{ id: number; material_code: string; material_name: string; category_id: number }>
+  origins: OriginOption[]
 }
 
 export interface MaterialQueryParams {
@@ -35,13 +42,13 @@ export interface MaterialPageResponse {
 }
 
 /** 获取药材品种列表（分页） */
-export function listMaterials(params: MaterialQueryParams = {}) {
-  return request.get<MaterialPageResponse>('/api/herb/material', { params })
+export function listMaterials(params: MaterialQueryParams = {}): Promise<MaterialPageResponse> {
+  return http.get<MaterialPageResponse>('/api/herb/material', { params })
 }
 
 /** 获取品种详情 */
-export function getMaterial(id: number) {
-  return request.get<MaterialItem>(`/api/herb/material/${id}`)
+export function getMaterial(id: number): Promise<MaterialItem> {
+  return http.get<MaterialItem>(`/api/herb/material/${id}`)
 }
 
 /** 创建品种 */
@@ -51,8 +58,8 @@ export function createMaterial(data: {
   category_id?: number
   description?: string
   status?: number
-}) {
-  return request.post<MaterialItem>('/api/herb/material', data)
+}): Promise<MaterialItem> {
+  return http.post<MaterialItem>('/api/herb/material', data)
 }
 
 /** 更新品种 */
@@ -64,16 +71,16 @@ export function updateMaterial(
     description?: string
     status?: number
   },
-) {
-  return request.put<MaterialItem>(`/api/herb/material/${id}`, data)
+): Promise<MaterialItem> {
+  return http.put<MaterialItem>(`/api/herb/material/${id}`, data)
 }
 
 /** 删除品种 */
-export function deleteMaterial(id: number) {
-  return request.delete(`/api/herb/material/${id}`)
+export function deleteMaterial(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/material/${id}`)
 }
 
 /** 获取分类选项（用于筛选下拉） */
 export function listCategoryOptions(): Promise<CategoryOption[]> {
-  return request.get<CategoryOption[]>('/api/herb/category/options') as unknown as Promise<CategoryOption[]>
+  return http.get<CategoryOption[]>('/api/herb/category/options')
 }

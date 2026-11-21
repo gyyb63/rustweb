@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { getAccessToken, getRefreshToken, isAccessTokenExpired } from '@/utils/token'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -91,7 +92,9 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/login',
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: '页面不存在' },
   },
 ]
 
@@ -102,14 +105,20 @@ const router = createRouter({
 })
 
 router.beforeEach((to, _from, next) => {
-  const token = localStorage.getItem('access_token')
+  const token = getAccessToken()
 
   if (to.meta.requiresAuth && !token) {
     return next({ path: '/login', query: { redirect: to.fullPath } })
   }
 
+  // token 已过期且没有 refresh token：拦截器无从续期，直接回登录页。
+  // 有 refresh token 时放行，由请求拦截器的 401 静默刷新接管。
+  if (to.meta.requiresAuth && isAccessTokenExpired() && !getRefreshToken()) {
+    return next({ path: '/login', query: { redirect: to.fullPath } })
+  }
+
   if (to.path === '/login' && token) {
-    return next('/')
+    return next('/dashboard')
   }
 
   next()

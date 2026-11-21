@@ -1,4 +1,4 @@
-import { request } from '@/utils/request'
+import { http } from '@/utils/request'
 
 export interface SaleItemRow {
   id: number
@@ -74,34 +74,31 @@ export interface UpdateSaleOrderRequest {
 }
 
 /** 获取销售订单列表（分页） */
-export function listSaleOrders(params: SaleOrderQueryParams = {}) {
-  return request.get<SaleOrderPageResponse>('/api/herb/sale', { params })
+export function listSaleOrders(params: SaleOrderQueryParams = {}): Promise<SaleOrderPageResponse> {
+  return http.get<SaleOrderPageResponse>('/api/herb/sale', { params })
 }
 
 /** 获取销售订单详情（含明细） */
-export function getSaleOrder(id: number) {
-  return request.get<SaleOrderItem>(`/api/herb/sale/${id}`)
+export function getSaleOrder(id: number): Promise<SaleOrderItem> {
+  return http.get<SaleOrderItem>(`/api/herb/sale/${id}`)
 }
 
 /** 创建销售订单（含明细） */
-export function createSaleOrder(data: CreateSaleOrderRequest) {
-  return request.post<SaleOrderItem>('/api/herb/sale', data)
+export function createSaleOrder(data: CreateSaleOrderRequest): Promise<SaleOrderItem> {
+  return http.post<SaleOrderItem>('/api/herb/sale', data)
 }
 
 /** 更新销售订单 */
-export function updateSaleOrder(
-  id: number,
-  data: UpdateSaleOrderRequest,
-) {
-  return request.put<SaleOrderItem>(`/api/herb/sale/${id}`, data)
+export function updateSaleOrder(id: number, data: UpdateSaleOrderRequest): Promise<SaleOrderItem> {
+  return http.put<SaleOrderItem>(`/api/herb/sale/${id}`, data)
 }
 
 /** 删除销售订单（级联删除明细） */
-export function deleteSaleOrder(id: number) {
-  return request.delete(`/api/herb/sale/${id}`)
+export function deleteSaleOrder(id: number): Promise<void> {
+  return http.delete<void>(`/api/herb/sale/${id}`)
 }
 
 /** 获取销售订单选项（用于下拉） */
 export function listSaleOrderOptions(): Promise<SaleOrderOption[]> {
-  return request.get<SaleOrderOption[]>('/api/herb/sale/options') as unknown as Promise<SaleOrderOption[]>
+  return http.get<SaleOrderOption[]>('/api/herb/sale/options')
 }
