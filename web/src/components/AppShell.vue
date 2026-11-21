@@ -13,6 +13,9 @@ const route = useRoute()
 const router = useRouter()
 const { theme, syncTheme, toggleTheme } = useTheme()
 
+/** 是否已登录（用于决定是否渲染导航菜单） */
+const hasToken = ref(Boolean(getAccessToken()))
+
 /** 移动端侧边抽屉是否展开 */
 const drawerVisible = ref(false)
 
@@ -38,6 +41,7 @@ function applyClaims() {
  */
 async function loadUser() {
   const token = getAccessToken()
+  hasToken.value = Boolean(token)
   if (!token) {
     user.value = null
     loadedToken = null
@@ -73,6 +77,8 @@ async function handleLogout() {
   await Promise.allSettled(tokens.map((token) => logout({ token })))
   clearTokens()
   user.value = null
+  hasToken.value = false
+  drawerVisible.value = false
   void router.push('/login')
 }
 
@@ -92,15 +98,16 @@ onMounted(() => {
 
 <template>
   <div class="app-shell">
-    <!-- 桌面端固定侧边栏 -->
-    <aside class="app-shell__sidebar">
+    <!-- 桌面端固定侧边栏（未登录时不显示导航） -->
+    <aside v-if="hasToken" class="app-shell__sidebar">
       <BrandLogo />
       <SidebarNav :active-id="activeId" @navigate="handleNavigate" />
       <p class="app-shell__copyright">© 2026 本草云</p>
     </aside>
 
-    <!-- 移动端抽屉导航 -->
+    <!-- 移动端抽屉导航（未登录时不显示） -->
     <el-drawer
+      v-if="hasToken"
       v-model="drawerVisible"
       direction="ltr"
       size="256px"
@@ -124,10 +131,11 @@ onMounted(() => {
     </el-drawer>
 
     <div class="app-shell__body">
-      <!-- 顶部导航条 -->
-      <header class="app-shell__header">
+      <!-- 顶部导航条（未登录时不显示） -->
+      <header v-if="hasToken" class="app-shell__header">
         <div class="app-shell__header-left">
           <button
+            v-if="hasToken"
             type="button"
             class="app-shell__icon-btn app-shell__menu-btn"
             aria-label="打开菜单"
