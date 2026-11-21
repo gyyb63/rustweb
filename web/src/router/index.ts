@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import { getAccessToken, getRefreshToken, isAccessTokenExpired } from '@/utils/token'
+import { getAccessToken, getClaims, getRefreshToken, isAccessTokenExpired } from '@/utils/token'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -10,6 +10,8 @@ declare module 'vue-router' {
     nav?: string
     /** 是否需要登录才能访问 */
     requiresAuth?: boolean
+    /** 是否仅系统管理员可访问 */
+    requiresAdmin?: boolean
   }
 }
 
@@ -88,7 +90,7 @@ const routes: RouteRecordRaw[] = [
     path: '/users',
     name: 'users',
     component: () => import('@/views/UsersView.vue'),
-    meta: { title: '用户管理', requiresAuth: true },
+    meta: { title: '用户管理', requiresAuth: true, requiresAdmin: true },
   },
   {
     path: '/:pathMatch(.*)*',
@@ -115,6 +117,11 @@ router.beforeEach((to, _from, next) => {
   // 有 refresh token 时放行，由请求拦截器的 401 静默刷新接管。
   if (to.meta.requiresAuth && isAccessTokenExpired() && !getRefreshToken()) {
     return next({ path: '/login', query: { redirect: to.fullPath } })
+  }
+
+  // 用户管理仅系统管理员可进入，直接输入地址也拦截
+  if (to.meta.requiresAdmin && !getClaims()?.roles.includes('admin')) {
+    return next('/dashboard')
   }
 
   if (to.path === '/login' && token) {

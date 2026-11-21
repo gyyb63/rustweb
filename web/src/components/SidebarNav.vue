@@ -1,10 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { NAV_ITEMS } from '@/constants/nav'
 
-defineProps<{
+const props = defineProps<{
   /** 当前激活的路由 name */
   activeId: string
+  /** 当前用户是否为系统管理员 */
+  isAdmin: boolean
 }>()
+
+/** 管理员专属菜单只对 admin 展示 */
+const visibleItems = computed(() =>
+  props.isAdmin ? NAV_ITEMS : NAV_ITEMS.filter((item) => !item.adminOnly),
+)
 
 const emit = defineEmits<{
   navigate: [id: string]
@@ -19,7 +27,7 @@ const emit = defineEmits<{
       class="sidebar-nav__menu"
       @select="(index: string) => emit('navigate', index)"
     >
-      <el-menu-item v-for="item in NAV_ITEMS" :key="item.id" :index="item.id">
+      <el-menu-item v-for="item in visibleItems" :key="item.id" :index="item.id">
         <component :is="item.icon" class="sidebar-nav__icon" :size="18" :stroke-width="2" />
         <span>{{ item.label }}</span>
       </el-menu-item>

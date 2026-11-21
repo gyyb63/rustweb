@@ -21,6 +21,8 @@ const drawerVisible = ref(false)
 
 const activeId = computed(() => String(route.name ?? 'dashboard'))
 const breadcrumbTitle = computed(() => route.meta.title ?? '')
+/** 系统管理员才展示用户管理菜单 */
+const isAdmin = computed(() => user.value?.roles.includes('admin') ?? false)
 
 /** 当前登录用户 */
 const user = ref<{ username: string; roles: string[] } | null>(null)
@@ -101,7 +103,7 @@ onMounted(() => {
     <!-- 桌面端固定侧边栏（未登录时不显示导航） -->
     <aside v-if="hasToken" class="app-shell__sidebar">
       <BrandLogo />
-      <SidebarNav :active-id="activeId" @navigate="handleNavigate" />
+      <SidebarNav :active-id="activeId" :is-admin="isAdmin" @navigate="handleNavigate" />
       <p class="app-shell__copyright">© 2026 本草云</p>
     </aside>
 
@@ -125,7 +127,7 @@ onMounted(() => {
             <X :size="18" />
           </button>
         </BrandLogo>
-        <SidebarNav :active-id="activeId" @navigate="handleNavigate" />
+        <SidebarNav :active-id="activeId" :is-admin="isAdmin" @navigate="handleNavigate" />
         <p class="app-shell__copyright">© 2026 本草云</p>
       </div>
     </el-drawer>
@@ -184,14 +186,6 @@ onMounted(() => {
             </template>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item
-                  v-if="user?.roles.includes('admin')"
-                  divided
-                  icon="user"
-                  @click="handleNavigate('users')"
-                >
-                  用户管理
-                </el-dropdown-item>
                 <el-dropdown-item icon="log-out" @click="handleLogout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
