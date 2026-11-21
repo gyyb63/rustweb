@@ -98,8 +98,8 @@ html.dark .el-select-dropdown__item.is-selected {
   color: var(--bc-brand);
 }
 
-/* 主按钮：品牌渐变 */
-html.dark .el-button--primary {
+/* 主按钮：品牌渐变（链接型文字按钮除外，避免表格行操作出现白字绿底） */
+html.dark .el-button--primary:not(.is-link) {
   --el-button-text-color: #ffffff;
   --el-button-hover-text-color: #ffffff;
   --el-button-active-text-color: #ffffff;
@@ -108,9 +108,25 @@ html.dark .el-button--primary {
   box-shadow: 0 10px 15px -3px rgba(6, 95, 70, 0.3);
 }
 
-html.dark .el-button--primary:hover {
+html.dark .el-button--primary:not(.is-link):hover {
   border-color: transparent;
   background-image: linear-gradient(135deg, #34d399 0%, #2dd4bf 100%);
+}
+
+/* 链接型按钮：统一为透明底 + 中性文字，悬停时才呈现品牌色 */
+html.dark .el-button.is-link {
+  --el-button-text-color: #94a3b8;
+  --el-button-hover-link-text-color: #34d399;
+  --el-button-active-color: #34d399;
+  --el-button-disabled-text-color: #475569;
+  background-image: none;
+  box-shadow: none;
+}
+
+html.dark .el-button.is-link:not(.is-disabled):hover,
+html.dark .el-button.is-link:not(.is-disabled):active {
+  background-color: transparent;
+  border-color: transparent;
 }
 
 /* 默认按钮：暗底 + slate-700 描边 */
