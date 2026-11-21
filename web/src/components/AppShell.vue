@@ -6,7 +6,7 @@ import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SidebarNav from '@/components/SidebarNav.vue'
 import { getMe, logout } from '@/api/auth'
-import { clearTokens, getAccessToken, getRefreshToken } from '@/utils/token'
+import { clearTokens, getAccessToken, getClaims, getRefreshToken } from '@/utils/token'
 import { useTheme } from '@/composables/useTheme'
 
 const route = useRoute()
@@ -21,13 +21,31 @@ const breadcrumbTitle = computed(() => route.meta.title ?? '')
 
 /** 当前登录用户 */
 const user = ref<{ username: string; roles: string[] } | null>(null)
+/** 已加载过的 access token，用于判断登录/刷新后是否需要重新拉取用户信息 */
+let loadedToken: string | null = null
 
+/** 从 JWT 载荷同步展示用户名与角色，避免等待接口期间显示“未登录” */
+function applyClaims() {
+  const claims = getClaims()
+  user.value = claims ? { username: claims.username, roles: claims.roles } : null
+}
+
+/**
+ * 加载当前用户
+ *
+ * AppShell 常驻不随路由重建，登录成功后只发生路由跳转，
+ * 因此必须在路由变化时重新检查令牌，否则用户名会一直停留在“未登录”。
+ */
 async function loadUser() {
   const token = getAccessToken()
   if (!token) {
     user.value = null
+    loadedToken = null
     return
   }
+  if (!user.value || loadedToken !== token) applyClaims()
+  if (loadedToken === token) return
+  loadedToken = token
   try {
     const profile = await getMe()
     user.value = {
@@ -35,7 +53,8 @@ async function loadUser() {
       roles: profile.roles,
     }
   } catch {
-    user.value = { username: '用户', roles: [] }
+    // 接口不可用时退回 JWT 载荷；令牌失效时 applyClaims 会得到 null
+    applyClaims()
   }
 }
 
@@ -61,6 +80,7 @@ watch(
   () => route.fullPath,
   () => {
     drawerVisible.value = false
+    loadUser()
   },
 )
 
