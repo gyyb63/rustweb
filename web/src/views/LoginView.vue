@@ -7,6 +7,16 @@
     </div>
 
     <div class="login-card">
+      <button
+        type="button"
+        class="theme-toggle"
+        :aria-label="theme === 'dark' ? '切换浅色主题' : '切换深色主题'"
+        @click="toggleTheme"
+      >
+        <Sun v-if="theme === 'dark'" :size="18" />
+        <Moon v-else :size="18" />
+      </button>
+
       <div class="login-card__header">
         <div class="login-card__brand">
           <LeafIcon :size="24" :stroke-width="2.2" />
@@ -70,13 +80,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Leaf } from '@lucide/vue'
+import { Leaf, Moon, Sun } from '@lucide/vue'
 import { ElMessage } from 'element-plus'
 import type { FormRules } from 'element-plus'
 import { login } from '@/api/auth'
 import { setTokens } from '@/utils/token'
+import { useTheme } from '@/composables/useTheme'
 
 const LeafIcon = Leaf
+const { theme, toggleTheme } = useTheme()
 const router = useRouter()
 const route = useRoute()
 const formRef = ref<InstanceType<typeof import('element-plus')['ElForm']>>()
@@ -201,6 +213,29 @@ async function handleLogin() {
 
 [data-theme="light"] .login-card {
   box-shadow: 0 20px 40px rgba(2, 6, 23, 0.1);
+}
+
+/* 登录页也要能切换主题，位置与登录卡片右上角对齐 */
+.theme-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--bc-text-muted);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.theme-toggle:hover {
+  background-color: var(--bc-surface-hover);
+  color: var(--bc-text);
 }
 
 .login-card__header {
