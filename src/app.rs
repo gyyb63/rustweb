@@ -17,7 +17,7 @@ use crate::shared::AppState;
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .nest("/auth", modules::auth::routes(state.clone()))
-        // .nest("/api/herb", modules::herb::routes(state.clone()))
+        .nest("/api/herb", modules::herb::routes(state.clone()))
         .layer(middleware::from_fn(request_logger))
         .with_state(state)
 }

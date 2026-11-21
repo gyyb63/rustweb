@@ -14,7 +14,6 @@ pub mod purchase;
 pub mod quality;
 pub mod sale;
 pub mod supplier;
-
 use axum::Router;
 use crate::shared::AppState;
 
