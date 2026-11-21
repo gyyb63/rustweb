@@ -5,65 +5,120 @@
 
 use std::collections::HashMap;
 
+use once_cell::sync::Lazy;
 use sea_orm::DatabaseConnection;
 
-use crate::shared::ApiError;
 use crate::modules::auth::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
 use crate::modules::auth::repository::UserRepository;
 use crate::config::get_config;
-use crate::shared::{jwt, jwt::TokenType, TokenBlacklist};
+use crate::shared::{jwt, jwt::TokenType, validation, ApiError, LoginGuard, TokenBlacklist};
+
+/// 占位密码哈希：用户不存在时也执行一次 bcrypt 校验，
+/// 避免攻击者通过响应时间或错误文案枚举用户名。
+///
+/// 首次使用时在阻塞线程池中生成（cost=12，约 100~250ms），之后复用。
+static DUMMY_PASSWORD_HASH: Lazy<String> = Lazy::new(|| {
+    bcrypt::hash("rustxm-dummy-password-not-a-real-credential", 12)
+        .expect("生成占位密码哈希失败")
+});
+
+/// 获取占位密码哈希
+fn dummy_password_hash() -> String {
+    DUMMY_PASSWORD_HASH.clone()
+}
 
 /// 登录业务用例
 /// - db: 数据库连接
+/// - guard: 登录失败频控（按用户名锁定）
 /// - data: 登录请求（用户名 + 密码）
 /// - 返回: 成功时返回令牌对与用户信息（含角色）；失败返回 ApiError
-///   - 404 用户不存在 / 403 账号已禁用 / 401 用户名或密码错误
+///   - 400 用户名/密码为空 / 401 用户名或密码错误 / 403 账号已禁用 / 429 失败次数超限
 ///
-/// 流程: 查用户 → 状态校验 → bcrypt 密码校验（spawn_blocking）→
-///       联表查询角色权限 → 签发 access/refresh 令牌对。
+/// 流程: 入参校验 → 频控检查 → 查用户 → bcrypt 密码校验（spawn_blocking）→
+///       状态校验 → 联表查询角色权限 → 签发 access/refresh 令牌对。
+///
+/// 安全要点：
+/// 1. 用户不存在时仍执行一次占位 bcrypt 校验，并返回与密码错误完全一致的 401；
+/// 2. 先校验密码、后校验账号状态，未掌握密码的人无法通过 403 枚举账号；
+/// 3. 连续失败达到阈值后锁定账号一段时间，返回 429。
 pub async fn login_service(
     db: &DatabaseConnection,
+    guard: &LoginGuard,
     data: LoginRequest,
 ) -> Result<LoginResponse, ApiError> {
-    // 1) 查询用户（status 判断与密码校验在本层完成）
-    let user = UserRepository::find_by_username(db, &data.username)
-        .await
-        .map_err(|e| {
-            tracing::error!(username = %data.username, "按用户名查询用户失败: {:?}", e);
-            ApiError::Internal("服务器内部错误".to_string())
-        })?
-        .ok_or_else(|| ApiError::NotFound("用户不存在".to_string()))?;
+    // 0) 入参归一化与校验
+    let username = data.username.trim().to_string();
+    validation::require_text("用户名", &username, 255)?;
+    if data.password.is_empty() {
+        return Err(ApiError::BadRequest("密码不能为空".to_string()));
+    }
+    // 与 MySQL 大小写不敏感排序规则保持一致
+    let guard_key = username.to_lowercase();
 
-    // 2) 账号状态校验: 1=正常，其他（含 NULL，脏数据按最安全策略处理）=禁用
-    if user.status.unwrap_or(0) != 1 {
-        return Err(ApiError::Forbidden("账号已禁用".to_string()));
+    // 1) 频控：锁定期内直接 429，不再查库、不再验密
+    if let Some(retry_after) = guard.retry_after(&guard_key).await {
+        return Err(ApiError::TooManyRequests(format!(
+            "登录失败次数过多，请 {} 秒后重试",
+            retry_after
+        )));
     }
 
-    // 3) 密码校验: 密码哈希缺失（NULL/空串）视为无有效凭据，直接拒绝；
-    //    bcrypt 校验（cost=12 约 100~250ms 纯 CPU，放入阻塞线程池避免卡住 tokio worker）
-    let Some(password_hash) = user.password_hash.as_deref().filter(|h| !h.is_empty()) else {
-        return Err(ApiError::Unauthorized("用户名或密码错误".to_string()));
-    };
-    let password = data.password.clone();
-    let password_hash = password_hash.to_string();
-    let password_matched = tokio::task::spawn_blocking(move || bcrypt::verify(&password, &password_hash))
+    // 2) 查询用户；不存在时继续执行占位密码校验，保证错误文案与耗时一致
+    let user = UserRepository::find_by_username(db, &username)
         .await
         .map_err(|e| {
-            tracing::error!("密码校验任务执行失败: {:?}", e);
-            ApiError::Internal("服务器内部错误".to_string())
-        })?
-        .map_err(|e| {
-            tracing::error!("密码哈希校验出错: {:?}", e);
+            tracing::error!(username = %username, "按用户名查询用户失败: {:?}", e);
             ApiError::Internal("服务器内部错误".to_string())
         })?;
-    if !password_matched {
+
+    // 3) 密码校验: 密码哈希缺失（NULL/空串）视为无有效凭据，但仍执行占位校验；
+    //    bcrypt 校验（cost=12 约 100~250ms 纯 CPU，放入阻塞线程池避免卡住 tokio worker）
+    let stored_hash = user
+        .as_ref()
+        .and_then(|u| u.password_hash.as_deref())
+        .filter(|h| !h.is_empty())
+        .map(str::to_string);
+    let has_stored_hash = stored_hash.is_some();
+    let password = data.password;
+    let password_matched = tokio::task::spawn_blocking(move || {
+        let hash = stored_hash.unwrap_or_else(dummy_password_hash);
+        bcrypt::verify(&password, &hash)
+    })
+    .await
+    .map_err(|e| {
+        tracing::error!("密码校验任务执行失败: {:?}", e);
+        ApiError::Internal("服务器内部错误".to_string())
+    })?
+    .map_err(|e| {
+        tracing::error!("密码哈希校验出错: {:?}", e);
+        ApiError::Internal("服务器内部错误".to_string())
+    })?;
+
+    // 用户不存在或密码哈希缺失时，即使占位校验意外通过也视为失败
+    if !password_matched || !has_stored_hash {
+        if guard.record_failure(&guard_key).await {
+            let retry_after = guard.retry_after(&guard_key).await.unwrap_or(1);
+            return Err(ApiError::TooManyRequests(format!(
+                "登录失败次数过多，请 {} 秒后重试",
+                retry_after
+            )));
+        }
         return Err(ApiError::Unauthorized("用户名或密码错误".to_string()));
     }
 
-    // 4) 联表查询角色与权限编码（登录时查询并写入令牌 Claims）
+    let user = user.expect("密码校验通过时用户必然存在");
+
+    // 4) 密码正确后再判断状态: 1=正常，其他（含 NULL，脏数据按最安全策略处理）=禁用
+    if user.status.unwrap_or(0) != 1 {
+        guard.record_success(&guard_key).await;
+        return Err(ApiError::Forbidden("账号已禁用".to_string()));
+    }
+    guard.record_success(&guard_key).await;
+
+    // 5) 联表查询角色与权限编码（登录时查询并写入令牌 Claims）
     let (roles, permissions) = UserRepository::find_roles_by_user_id(db, user.id).await?;
 
-    // 5) 签发令牌对（refresh 令牌最小暴露，不携带角色权限）
+    // 6) 签发令牌对（refresh 令牌最小暴露，不携带角色权限）
     let access_input = jwt::TokenInput {
         user_id: user.id,
         username: user.username.clone(),

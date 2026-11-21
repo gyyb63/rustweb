@@ -62,8 +62,23 @@ impl HerbBaseService {
         if let Some(v) = data.contraindication { model.contraindication = Some(v); }
         if let Some(v) = data.image_url { model.image_url = Some(v); }
 
-        let mut active: entity::ActiveModel = model.into();
-        active.update_time = sea_orm::ActiveValue::Set(chrono::Utc::now());
+        // From<Model> 得到的 ActiveModel 字段均为 Unchanged，需显式 Set 业务字段
+        let active = entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(model.id),
+            material_code: sea_orm::ActiveValue::Set(model.material_code),
+            latin_name: sea_orm::ActiveValue::Set(model.latin_name),
+            source_part: sea_orm::ActiveValue::Set(model.source_part),
+            xing: sea_orm::ActiveValue::Set(model.xing),
+            wei: sea_orm::ActiveValue::Set(model.wei),
+            meridian: sea_orm::ActiveValue::Set(model.meridian),
+            efficacy: sea_orm::ActiveValue::Set(model.efficacy),
+            indication: sea_orm::ActiveValue::Set(model.indication),
+            usage_dosage: sea_orm::ActiveValue::Set(model.usage_dosage),
+            contraindication: sea_orm::ActiveValue::Set(model.contraindication),
+            image_url: sea_orm::ActiveValue::Set(model.image_url),
+            create_time: sea_orm::ActiveValue::Unchanged(model.create_time),
+            update_time: sea_orm::ActiveValue::Set(chrono::Utc::now()),
+        };
 
         active.update(db).await.map_err(|e| {
             tracing::error!("更新药材基本信息失败: {:?}", e);

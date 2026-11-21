@@ -6,6 +6,7 @@
 mod database;
 mod jwt;
 mod logging;
+mod security;
 mod server;
 
 use ::config::{Config, ConfigError, Environment, File};
@@ -21,6 +22,8 @@ pub struct AppConfig {
     pub database: database::DatabaseConfig,
     /// JWT 配置
     pub jwt: jwt::JwtConfig,
+    /// 安全配置
+    pub security: security::SecurityConfig,
     /// 日志配置
     pub logging: logging::LoggingConfig,
 }
@@ -42,6 +45,11 @@ impl AppConfig {
     /// 获取 JWT 配置
     pub fn get_jwt_config(&self) -> &jwt::JwtConfig {
         &self.jwt
+    }
+
+    /// 获取安全配置
+    pub fn get_security_config(&self) -> &security::SecurityConfig {
+        &self.security
     }
 }
 

@@ -1,6 +1,6 @@
 //! 产地-品种关联数据访问层
 
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
+use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
 use crate::modules::herb::origin_material::entity::{self, Entity as OriginMaterialEntity};
 
 pub struct OriginMaterialRepository;
@@ -63,11 +63,33 @@ impl OriginMaterialRepository {
         Ok((items, total))
     }
 
-    /// 批量删除 (按 ID 列表)
-    pub async fn batch_delete(db: &DatabaseConnection, ids: &[i32]) -> Result<u64, DbErr> {
-        use sea_orm::QueryFilter;
+    /// 统计指定品种下已关联的产地数量
+    ///
+    /// 用于批量解除前校验：请求中的产地必须全部已关联，避免部分成功。
+    pub async fn count_by_material_and_origins(
+        db: &impl ConnectionTrait,
+        material_id: i32,
+        origin_ids: &[i32],
+    ) -> Result<u64, DbErr> {
+        OriginMaterialEntity::find()
+            .filter(entity::Column::MaterialId.eq(material_id))
+            .filter(entity::Column::OriginId.is_in(origin_ids.to_vec()))
+            .count(db)
+            .await
+    }
+
+    /// 批量删除指定品种下的一组产地关联
+    ///
+    /// 过滤条件必须同时包含 `material_id` 与 `origin_id`：
+    /// 只按 `origin_id` 删除会误删其他品种的关联数据。
+    pub async fn batch_delete_by_material_and_origins(
+        db: &impl ConnectionTrait,
+        material_id: i32,
+        origin_ids: &[i32],
+    ) -> Result<u64, DbErr> {
         let result = OriginMaterialEntity::delete_many()
-            .filter(entity::Column::Id.is_in(ids.to_vec()))
+            .filter(entity::Column::MaterialId.eq(material_id))
+            .filter(entity::Column::OriginId.is_in(origin_ids.to_vec()))
             .exec(db)
             .await?;
         Ok(result.rows_affected)

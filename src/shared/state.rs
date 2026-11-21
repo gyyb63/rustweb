@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use tokio::sync::RwLock;
 
+use super::LoginGuard;
+
 /// 内存令牌黑名单
 ///
 /// 用于会话管理中的"登出"能力：登出的令牌被加入黑名单，认证中间件命中即拒绝。
@@ -45,4 +47,6 @@ pub struct AppState {
     pub db: sea_orm::DatabaseConnection,
     /// 登出令牌黑名单（登出处理与认证中间件共用同一份实例）
     pub token_blacklist: TokenBlacklist,
+    /// 登录失败频控（按用户名锁定，进程内实现）
+    pub login_guard: LoginGuard,
 }

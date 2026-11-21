@@ -1,6 +1,6 @@
 //! 销售数据访问层
 
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
+use sea_orm::{ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder, QuerySelect, PaginatorTrait};
 use crate::modules::herb::sale::entity::{
     sale_order, sale_item,
 };
@@ -13,7 +13,9 @@ impl SaleRepository {
     // ========== 销售订单 (SaleOrder) ==========
 
     /// 根据 ID 查询订单
-    pub async fn find_order_by_id(db: &DatabaseConnection, id: i32) -> Result<Option<sale_order::Model>, DbErr> {
+    ///
+    /// 接收 `ConnectionTrait`，既可用于普通连接，也可用于事务。
+    pub async fn find_order_by_id(db: &impl ConnectionTrait, id: i32) -> Result<Option<sale_order::Model>, DbErr> {
         OrderEntity::find_by_id(id).one(db).await
     }
 
@@ -68,7 +70,7 @@ impl SaleRepository {
 
     /// 创建订单并返回插入 ID
     pub async fn insert_order(
-        db: &DatabaseConnection,
+        db: &impl ConnectionTrait,
         model: sale_order::Model,
     ) -> Result<sea_orm::InsertResult<OrderActiveModel>, DbErr> {
         let active: OrderActiveModel = model.into();
@@ -77,7 +79,7 @@ impl SaleRepository {
 
     /// 创建明细
     pub async fn insert_item(
-        db: &DatabaseConnection,
+        db: &impl ConnectionTrait,
         model: sale_item::Model,
     ) -> Result<sea_orm::InsertResult<ItemActiveModel>, DbErr> {
         let active: ItemActiveModel = model.into();
@@ -85,20 +87,26 @@ impl SaleRepository {
     }
 
     /// 更新订单
-    pub async fn update_order(db: &DatabaseConnection, id: i32, model: sale_order::Model) -> Result<(), DbErr> {
+    pub async fn update_order(
+        db: &impl ConnectionTrait,
+        id: i32,
+        model: sale_order::Model,
+    ) -> Result<(), DbErr> {
         let mut active: OrderActiveModel = model.into();
         active.id = sea_orm::ActiveValue::Set(id);
         active.update(db).await?;
         Ok(())
     }
 
-    /// 删除订单及其明细
-    pub async fn delete_order(db: &DatabaseConnection, id: i32) -> Result<(), DbErr> {
+    /// 删除订单及其明细（调用方需放在事务中执行）
+    ///
+    /// 返回表头实际删除行数，供上层判断订单是否仍然存在。
+    pub async fn delete_order(db: &impl ConnectionTrait, id: i32) -> Result<u64, DbErr> {
         ItemEntity::delete_many()
             .filter(ItemColumn::OrderId.eq(id))
             .exec(db)
             .await?;
-        OrderEntity::delete_by_id(id).exec(db).await?;
-        Ok(())
+        let result = OrderEntity::delete_by_id(id).exec(db).await?;
+        Ok(result.rows_affected)
     }
 }

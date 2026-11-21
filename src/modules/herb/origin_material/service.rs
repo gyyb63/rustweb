@@ -1,6 +1,6 @@
 //! 产地-品种关联业务逻辑层
 
-use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
+use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set, TransactionTrait};
 use crate::shared::ApiError;
 use crate::modules::herb::origin_material::{entity, repository::OriginMaterialRepository, model::*};
 use crate::modules::herb::origin::repository::OriginRepository;
@@ -86,16 +86,56 @@ impl OriginMaterialService {
     }
 
     /// 批量解除
+    ///
+    /// 必须同时按 `material_id` 与 `origin_id` 过滤，并在事务内校验：
+    /// 1. 品种存在；
+    /// 2. 请求中的产地已全部关联该品种（避免部分解除）；
+    /// 3. 实际删除行数与预期一致。
     pub async fn batch_unlink(db: &DatabaseConnection, data: BatchUnlinkRequest) -> Result<(), ApiError> {
         if data.origin_ids.is_empty() {
-            return Ok(());
+            return Err(ApiError::BadRequest("待解除的产地列表不能为空".to_string()));
         }
-        
-        OriginMaterialRepository::batch_delete(db, &data.origin_ids).await.map_err(|e| {
-            tracing::error!("批量解除失败: {:?}", e);
-            ApiError::Internal("服务器内部错误".to_string())
-        })?;
 
+        // 去重，避免重复 ID 干扰行数校验
+        let mut origin_ids = data.origin_ids;
+        origin_ids.sort_unstable();
+        origin_ids.dedup();
+
+        // 品种不存在时直接报错，避免前端传错 material_id 后“静默成功”
+        MaterialRepository::find_by_id(db, data.material_id).await?
+            .ok_or_else(|| ApiError::NotFound("品种不存在".to_string()))?;
+
+        let txn = db.begin().await?;
+        let expected = origin_ids.len() as u64;
+        let existing = OriginMaterialRepository::count_by_material_and_origins(
+            &txn,
+            data.material_id,
+            &origin_ids,
+        )
+        .await?;
+
+        if existing == 0 {
+            return Err(ApiError::NotFound("没有找到需要解除的产地关联".to_string()));
+        }
+        if existing != expected {
+            return Err(ApiError::BadRequest(format!(
+                "有 {} 个产地未关联该品种，请刷新后重试",
+                expected - existing
+            )));
+        }
+
+        let affected = OriginMaterialRepository::batch_delete_by_material_and_origins(
+            &txn,
+            data.material_id,
+            &origin_ids,
+        )
+        .await?;
+        if affected != existing {
+            tracing::error!(expected = existing, affected, "批量解除关联行数不一致");
+            return Err(ApiError::Internal("批量解除关联失败，请重试".to_string()));
+        }
+
+        txn.commit().await?;
         Ok(())
     }
 

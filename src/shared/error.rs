@@ -25,19 +25,22 @@ pub enum ApiError {
     Forbidden(String),
     /// 404: 目标资源不存在
     NotFound(String),
+    /// 429: 请求过于频繁（如登录失败次数超限）
+    TooManyRequests(String),
     /// 500: 服务端内部错误（数据库异常、任务执行失败等）
     Internal(String),
 }
 
 impl ApiError {
     /// 返回错误对应的业务状态码（与 HTTP 状态码一致）
-    /// - 返回: 400/401/403/404/500
+    /// - 返回: 400/401/403/404/429/500
     pub fn code(&self) -> i32 {
         match self {
             ApiError::BadRequest(_) => 400,
             ApiError::Unauthorized(_) => 401,
             ApiError::Forbidden(_) => 403,
             ApiError::NotFound(_) => 404,
+            ApiError::TooManyRequests(_) => 429,
             ApiError::Internal(_) => 500,
         }
     }
@@ -49,6 +52,7 @@ impl ApiError {
             | ApiError::Unauthorized(m)
             | ApiError::Forbidden(m)
             | ApiError::NotFound(m)
+            | ApiError::TooManyRequests(m)
             | ApiError::Internal(m) => m,
         }
     }
@@ -58,6 +62,17 @@ impl ApiError {
     pub fn to_raphi<T>(&self) -> Rapi<T> {
         Rapi::err_with_code(self.code(), self.msg())
     }
+}
+
+/// 判断数据库错误是否为唯一键冲突
+///
+/// 用于把“并发写入撞唯一索引”从 500 收敛为业务 400，
+/// 例如订单号、库存 `(material_id, batch_no)`、检验单号等唯一约束。
+pub fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
+    matches!(
+        err.sql_err(),
+        Some(sea_orm::SqlErr::UniqueConstraintViolation(_))
+    )
 }
 
 /// 数据库错误 → 统一错误（记日志并映射为 500 内部错误，不向客户端暴露细节）
@@ -76,6 +91,7 @@ impl IntoResponse for ApiError {
             ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
+            ApiError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, Json(Rapi::<()>::err_with_code(self.code(), self.msg()))).into_response()

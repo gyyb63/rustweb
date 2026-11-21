@@ -23,7 +23,7 @@ pub mod shared;
 
 use sea_orm::Database;
 
-use crate::shared::{AppState, TokenBlacklist};
+use crate::shared::{AppState, LoginGuard, TokenBlacklist};
 
 /// 启动 HTTP 服务（进程序入口）
 ///
@@ -32,6 +32,13 @@ use crate::shared::{AppState, TokenBlacklist};
 pub async fn run() {
     // 1. 配置：全局只加载一次（Lazy），后面拿到的是 &'static
     let config = config::get_config();
+
+    // 1.1 JWT 安全校验：密钥过短或生产环境仍用默认密钥时直接拒绝启动
+    let app_env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".to_string());
+    config
+        .get_jwt_config()
+        .validate(&app_env)
+        .unwrap_or_else(|e| panic!("JWT 配置不安全: {}", e));
 
     // 2. 日志：要最早初始化，否则之前的日志会被丢弃
     config.logging.init();
@@ -44,9 +51,14 @@ pub async fn run() {
     tracing::info!("数据库初始化成功");
 
     // 4. 全局状态：内部都是 Arc，clone 只是引用计数 +1
+    let security = config.get_security_config();
     let state = AppState {
         db,
         token_blacklist: TokenBlacklist::default(),
+        login_guard: LoginGuard::new(
+            security.get_login_max_failures(),
+            security.get_login_lockout_seconds(),
+        ),
     };
 
     // 5. 路由装配：业务模块与中间件在 app.rs 中统一挂载

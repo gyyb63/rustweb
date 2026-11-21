@@ -1,14 +1,19 @@
 //! 请求侧·认证中间件
 //!
 //! 在受保护路由上验证访问令牌（JWT）：
-//! 提取 Bearer → 黑名单检查 → 解码验签（区分过期/无效）→ 类型校验 → 注入 AuthUser。
+//! 提取 Bearer → 黑名单检查 → 解码验签（区分过期/无效）→ 类型校验
+//! → 账号存在/启用状态校验 → 注入 AuthUser。
+//!
+//! 账号状态校验每个请求查一次 `sys_user.status`（主键查询），
+//! 换取“禁用账号后旧令牌立即失效”的安全保证。
 
 use axum::extract::{Request, State};
 use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use crate::shared::{jwt, ApiError, TokenBlacklist};
+use crate::modules::auth::repository::UserRepository;
+use crate::shared::{jwt, ApiError, AppState};
 
 /// 认证通过后的当前用户信息
 ///
@@ -51,14 +56,15 @@ pub fn extract_bearer_token(headers: &axum::http::HeaderMap) -> Result<String, A
 /// 2. 黑名单检查（先于解码，登出后立即失效）→ 401「令牌已注销」
 /// 3. 解码验签: 过期（ExpiredSignature）→ 401「令牌已过期」；其他错误 → 401「令牌无效」
 /// 4. 类型校验: 仅接受 "access" 令牌 → 401「令牌类型错误」
-/// 5. 通过后将 AuthUser 注入请求扩展并放行
+/// 5. 账号状态校验: 用户不存在 → 401；已禁用/状态为 NULL → 403
+/// 6. 通过后将 AuthUser 注入请求扩展并放行
 ///
-/// - blacklist: 通过 `from_fn_with_state` 传入的令牌黑名单（与登出处理共享同一份实例）
+/// - state: 通过 `from_fn_with_state` 传入的应用状态（数据库 + 令牌黑名单）
 /// - req: 原始请求（可修改，用于注入扩展）
 /// - next: 下游处理器（权限中间件或 handler）
 /// - 返回: 下游处理后构造的响应
 pub async fn auth_middleware(
-    State(blacklist): State<TokenBlacklist>,
+    State(state): State<AppState>,
     mut req: Request,
     next: Next,
 ) -> Response {
@@ -69,7 +75,7 @@ pub async fn auth_middleware(
     };
 
     // 2) 黑名单检查（先于验签，已注销令牌直接拒绝）
-    if blacklist.contains(&token).await {
+    if state.token_blacklist.contains(&token).await {
         return ApiError::Unauthorized("令牌已注销".to_string()).into_response();
     }
 
@@ -92,7 +98,23 @@ pub async fn auth_middleware(
         return ApiError::Unauthorized("令牌类型错误".to_string()).into_response();
     }
 
-    // 5) 注入当前用户信息（下游通过 Extension<AuthUser> 提取）
+    // 5) 账号状态校验: 禁用账号的旧 access 令牌立即失效
+    //    令牌本身仍在有效期内，但每次请求都以数据库状态为准。
+    match UserRepository::find_status_by_id(&state.db, claims.sub).await {
+        Ok(Some(Some(1))) => {}
+        Ok(Some(_)) => {
+            return ApiError::Forbidden("账号已禁用".to_string()).into_response();
+        }
+        Ok(None) => {
+            return ApiError::Unauthorized("用户不存在或已被删除".to_string()).into_response();
+        }
+        Err(e) => {
+            tracing::error!(user_id = claims.sub, "认证阶段查询用户状态失败: {:?}", e);
+            return ApiError::Internal("服务器内部错误".to_string()).into_response();
+        }
+    }
+
+    // 6) 注入当前用户信息（下游通过 Extension<AuthUser> 提取）
     req.extensions_mut().insert(AuthUser {
         user_id: claims.sub,
         username: claims.username,

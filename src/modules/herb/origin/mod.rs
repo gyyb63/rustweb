@@ -15,13 +15,17 @@ use crate::shared::AppState;
 /// - 写操作: 认证 + `herb:manage` 权限
 pub fn routes(state: AppState) -> Router<AppState> {
     let manage_policy = PermissionPolicy("herb:manage");
-    let blacklist = state.token_blacklist.clone();
+    let auth_state = state.clone();
 
-    // 公开路由
+    // 查询路由：登录后可读
     let public = Router::new()
         .route("/origin", get(handler::list_origin))
         .route("/origin/options", get(handler::origin_options))
-        .route("/origin/{id}", get(handler::get_origin));
+        .route("/origin/{id}", get(handler::get_origin))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth_middleware,
+        ));
 
     // 写操作路由: 洋葱模型，auth 在外、permission 在内
     let protected = Router::new()
@@ -29,7 +33,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .route("/origin/{id}", put(handler::update_origin))
         .route("/origin/{id}", delete(handler::delete_origin))
         .route_layer(middleware::from_fn_with_state(manage_policy, permission_middleware))
-        .route_layer(middleware::from_fn_with_state(blacklist, auth_middleware));
+        .route_layer(middleware::from_fn_with_state(auth_state, auth_middleware));
 
     public.merge(protected).with_state(state)
 }

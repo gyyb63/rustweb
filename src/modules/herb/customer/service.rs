@@ -56,8 +56,20 @@ impl CustomerService {
         if let Some(v) = data.credit_limit { model.credit_limit = v; }
         if let Some(v) = data.status { model.status = v; }
 
-        let mut active: entity::ActiveModel = model.into();
-        active.update_time = sea_orm::ActiveValue::Set(chrono::Utc::now());
+        // From<Model> 得到的 ActiveModel 字段均为 Unchanged，需显式 Set 业务字段
+        let active = entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(model.id),
+            customer_code: sea_orm::ActiveValue::Set(model.customer_code),
+            customer_name: sea_orm::ActiveValue::Set(model.customer_name),
+            contact_person: sea_orm::ActiveValue::Set(model.contact_person),
+            phone: sea_orm::ActiveValue::Set(model.phone),
+            address: sea_orm::ActiveValue::Set(model.address),
+            level: sea_orm::ActiveValue::Set(model.level),
+            credit_limit: sea_orm::ActiveValue::Set(model.credit_limit),
+            status: sea_orm::ActiveValue::Set(model.status),
+            create_time: sea_orm::ActiveValue::Unchanged(model.create_time),
+            update_time: sea_orm::ActiveValue::Set(chrono::Utc::now()),
+        };
 
         active.update(db).await.map_err(|e| {
             tracing::error!("更新客户失败: {:?}", e);

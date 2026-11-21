@@ -26,18 +26,21 @@ use crate::shared::AppState;
 /// - protected: 登出、当前用户（认证中间件保护）
 /// - admin_only: 权限演示（认证中间件 + 权限中间件叠加）
 pub fn routes(state: AppState) -> Router<AppState> {
-    let blacklist = state.token_blacklist.clone();
+    let auth_state = state.clone();
 
-    // 公开路由: 无需认证
+    // 公开路由: 无需认证（登录、刷新）
     let public = Router::new()
         .route("/login", post(handler::login))
         .route("/refresh", post(handler::refresh));
 
-    // 受保护路由: 需携带有效 access token
+    // 受保护路由: 需携带有效 access token，且账号仍存在并处于启用状态
     let protected = Router::new()
         .route("/logout", post(handler::logout))
         .route("/me", get(handler::me))
-        .route_layer(middleware::from_fn_with_state(blacklist.clone(), auth_middleware));
+        .route_layer(middleware::from_fn_with_state(
+            auth_state.clone(),
+            auth_middleware,
+        ));
 
     // 权限演示路由: 认证（外层）→ 鉴权（内层）→ handler
     // 注意: axum 中间件为洋葱模型，后添加的 layer 先执行；
@@ -49,7 +52,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
             PermissionPolicy("admin"),
             permission_middleware,
         ))
-        .route_layer(middleware::from_fn_with_state(blacklist, auth_middleware));
+        .route_layer(middleware::from_fn_with_state(auth_state, auth_middleware));
 
     public.merge(protected).merge(admin_only).with_state(state)
 }

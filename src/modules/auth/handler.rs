@@ -20,7 +20,9 @@ pub async fn login(
     State(state): State<AppState>,
     Json(data): Json<LoginRequest>,
 ) -> Result<Rapi<LoginResponse>, ApiError> {
-    Ok(Rapi::chenggon(login_service(&state.db, data).await?))
+    Ok(Rapi::chenggon(
+        login_service(&state.db, &state.login_guard, data).await?,
+    ))
 }
 
 /// POST /auth/refresh 令牌刷新接口（公开）

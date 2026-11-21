@@ -4,7 +4,7 @@
 //! 约定: 本层只负责数据存取并将 Sea-ORM 的 `DbErr` 原样返回，
 //!       错误到业务语义（ApiError）的映射由 service 层统一处理。
 
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
 
 use crate::modules::auth::entity::{sys_role, sys_user, sys_user_role};
 
@@ -35,6 +35,25 @@ impl UserRepository {
         id: i32,
     ) -> Result<Option<sys_user::Model>, DbErr> {
         sys_user::Entity::find_by_id(id).one(db).await
+    }
+
+    /// 查询用户状态（认证中间件逐请求校验使用）
+    /// - db: 数据库连接
+    /// - id: 用户主键
+    /// - 返回: 外层 `None` 表示用户不存在；内层 `None` 表示 status 为 NULL
+    ///
+    /// 只查询 status 一列，避免每个请求都把密码哈希等大字段取回来。
+    pub async fn find_status_by_id(
+        db: &DatabaseConnection,
+        id: i32,
+    ) -> Result<Option<Option<i32>>, DbErr> {
+        let row: Option<(Option<i32>,)> = sys_user::Entity::find_by_id(id)
+            .select_only()
+            .column(sys_user::Column::Status)
+            .into_tuple()
+            .one(db)
+            .await?;
+        Ok(row.map(|(status,)| status))
     }
 
     /// 查询用户的角色编码与权限编码

@@ -58,8 +58,21 @@ impl SupplierService {
         if let Some(v) = data.credit_score { model.credit_score = v; }
         if let Some(v) = data.status { model.status = v; }
 
-        let mut active: entity::ActiveModel = model.into();
-        active.update_time = sea_orm::ActiveValue::Set(chrono::Utc::now());
+        // From<Model> 得到的 ActiveModel 字段均为 Unchanged，需显式 Set 业务字段
+        let active = entity::ActiveModel {
+            id: sea_orm::ActiveValue::Unchanged(model.id),
+            supplier_code: sea_orm::ActiveValue::Set(model.supplier_code),
+            supplier_name: sea_orm::ActiveValue::Set(model.supplier_name),
+            contact_person: sea_orm::ActiveValue::Set(model.contact_person),
+            phone: sea_orm::ActiveValue::Set(model.phone),
+            address: sea_orm::ActiveValue::Set(model.address),
+            qualification: sea_orm::ActiveValue::Set(model.qualification),
+            level: sea_orm::ActiveValue::Set(model.level),
+            credit_score: sea_orm::ActiveValue::Set(model.credit_score),
+            status: sea_orm::ActiveValue::Set(model.status),
+            create_time: sea_orm::ActiveValue::Unchanged(model.create_time),
+            update_time: sea_orm::ActiveValue::Set(chrono::Utc::now()),
+        };
 
         active.update(db).await.map_err(|e| {
             tracing::error!("更新供应商失败: {:?}", e);
