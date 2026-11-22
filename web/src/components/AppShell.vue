@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, ChevronRight, Menu, Moon, Power, Sun, X } from '@lucide/vue'
+import { Bell, ChevronRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, Power, Sun, X } from '@lucide/vue'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SidebarNav from '@/components/SidebarNav.vue'
 import { getMe, logout } from '@/api/auth'
 import { clearTokens, getAccessToken, getClaims, getRefreshToken } from '@/utils/token'
 import { useTheme } from '@/composables/useTheme'
+import { useSidebar } from '@/composables/useSidebar'
 
 const route = useRoute()
 const router = useRouter()
 const { theme, syncTheme, toggleTheme } = useTheme()
+const { collapsed: sidebarCollapsed, syncSidebar, toggleSidebar } = useSidebar()
 
 /** 是否已登录（用于决定是否渲染导航菜单） */
 const hasToken = ref(Boolean(getAccessToken()))
@@ -102,6 +104,7 @@ watch(
 
 onMounted(() => {
   syncTheme()
+  syncSidebar()
   loadUser()
 })
 </script>
@@ -109,9 +112,18 @@ onMounted(() => {
 <template>
   <div class="app-shell">
     <!-- 桌面端固定侧边栏（未登录时不显示导航） -->
-    <aside v-if="hasToken" class="app-shell__sidebar">
+    <aside
+      v-if="hasToken"
+      class="app-shell__sidebar"
+      :class="{ 'app-shell__sidebar--collapsed': sidebarCollapsed }"
+    >
       <BrandLogo />
-      <SidebarNav :active-id="activeId" :is-admin="isAdmin" @navigate="handleNavigate" />
+      <SidebarNav
+        :active-id="activeId"
+        :is-admin="isAdmin"
+        :collapsed="sidebarCollapsed"
+        @navigate="handleNavigate"
+      />
       <p class="app-shell__copyright">© 2026 本草云</p>
     </aside>
 
@@ -135,7 +147,12 @@ onMounted(() => {
             <X :size="18" />
           </button>
         </BrandLogo>
-        <SidebarNav :active-id="activeId" :is-admin="isAdmin" @navigate="handleNavigate" />
+        <SidebarNav
+          :active-id="activeId"
+          :is-admin="isAdmin"
+          :collapsed="false"
+          @navigate="handleNavigate"
+        />
         <p class="app-shell__copyright">© 2026 本草云</p>
       </div>
     </el-drawer>
@@ -152,6 +169,17 @@ onMounted(() => {
             @click="drawerVisible = true"
           >
             <Menu :size="20" />
+          </button>
+
+          <button
+            type="button"
+            class="app-shell__icon-btn app-shell__collapse-btn"
+            :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
+            @click="toggleSidebar"
+          >
+            <PanelLeftOpen v-if="sidebarCollapsed" :size="19" />
+            <PanelLeftClose v-else :size="19" />
           </button>
 
           <nav aria-label="面包屑" class="app-shell__breadcrumb">
@@ -238,6 +266,21 @@ onMounted(() => {
   height: 100vh;
   border-right: 1px solid var(--bc-border);
   background-color: var(--bc-surface);
+  transition: width 0.3s ease;
+}
+
+.app-shell__sidebar--collapsed {
+  width: 64px;
+}
+
+.app-shell__sidebar--collapsed :deep(.brand) {
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.app-shell__sidebar--collapsed :deep(.brand__text),
+.app-shell__sidebar--collapsed .app-shell__copyright {
+  display: none;
 }
 
 .app-shell__drawer-body {
@@ -347,6 +390,11 @@ onMounted(() => {
 .app-shell__menu-btn,
 .app-shell__drawer-close {
   margin-left: auto;
+}
+
+/* 收缩按钮只在桌面端显示，移动端仍使用抽屉与汉堡按钮 */
+.app-shell__collapse-btn {
+  display: none;
 }
 
 .app-shell__notice :deep(.el-badge__content.is-fixed.is-dot) {
@@ -471,6 +519,15 @@ onMounted(() => {
 @media (min-width: 1024px) {
   .app-shell__container {
     padding: 32px;
+  }
+
+  .app-shell__collapse-btn {
+    display: inline-flex;
+  }
+
+  /* 桌面端有固定侧栏，移动端汉堡按钮不再需要 */
+  .app-shell__menu-btn {
+    display: none;
   }
 }
 </style>
