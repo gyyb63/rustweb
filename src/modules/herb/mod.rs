@@ -5,6 +5,8 @@
 
 pub mod category;
 pub mod customer;
+pub mod decoction;
+pub mod formula;
 pub mod herb_base;
 pub mod inventory;
 pub mod lookup;
@@ -17,6 +19,7 @@ pub mod quality;
 pub mod sale;
 pub mod supplier;
 pub mod traceability;
+pub mod unit_conversion;
 use axum::Router;
 use crate::shared::AppState;
 
@@ -36,5 +39,8 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .merge(herb_base::routes(state.clone()))
         .merge(traceability::routes(state.clone()))
         .merge(prescription::routes(state.clone()))
+        .merge(formula::routes(state.clone()))
+        .merge(decoction::routes(state.clone()))
+        .merge(unit_conversion::routes(state.clone()))
         .with_state(state)
 }
