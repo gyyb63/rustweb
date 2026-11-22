@@ -97,7 +97,7 @@ pub async fn role_options(
 ///
 /// 优先取 `X-Forwarded-For` 第一段，其次 `X-Real-IP`；都没有则返回 None。
 /// 表字段为 `varchar(50)`，超长（如伪造头）按字符截断，避免日志写入失败。
-fn client_ip(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn client_ip(headers: &HeaderMap) -> Option<String> {
     for name in ["x-forwarded-for", "x-real-ip"] {
         if let Some(value) = headers.get(name).and_then(|v| v.to_str().ok()) {
             let ip = value
@@ -117,7 +117,7 @@ fn client_ip(headers: &HeaderMap) -> Option<String> {
 }
 
 /// 从请求头提取 User-Agent，按表字段长度截断为 500 字符
-fn user_agent(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn user_agent(headers: &HeaderMap) -> Option<String> {
     headers
         .get("user-agent")
         .and_then(|v| v.to_str().ok())

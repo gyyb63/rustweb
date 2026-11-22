@@ -24,7 +24,10 @@ pub async fn login(
 ) -> Result<Rapi<LoginResponse>, ApiError> {
     // 登录结果同时写入登录日志（best-effort），账号用于反查用户 ID
     let username = data.username.trim().to_string();
-    let result = login_service(&state.db, &state.login_guard, data).await;
+    // 客户端信息同时写入登录日志与会话表，便于排查"被挤下线"的来源
+    let login_ip = crate::modules::user::handler::client_ip(&headers);
+    let user_agent = crate::modules::user::handler::user_agent(&headers);
+    let result = login_service(&state.db, &state.login_guard, data, login_ip, user_agent).await;
     match &result {
         Ok(_) => {
             crate::modules::user::handler::record_login_from_headers(
@@ -65,7 +68,7 @@ pub async fn logout(
     State(state): State<AppState>,
     Json(data): Json<RefreshRequest>,
 ) -> Result<Rapi<()>, ApiError> {
-    logout_service(&state.token_blacklist, data).await?;
+    logout_service(&state.db, &state.token_blacklist, data).await?;
     Ok(Rapi::chenggon(()))
 }
 

@@ -6,7 +6,7 @@
 //!   自动将 `Err` 分支映射为正确的 HTTP 状态码 + 统一 JSON 结构
 //! - 中间件内部直接调用 `ApiError::into_response()` 短路返回
 
-use axum::http::StatusCode;
+use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 
@@ -21,6 +21,11 @@ pub enum ApiError {
     BadRequest(String),
     /// 401: 未认证——令牌缺失、无效、已过期或已注销
     Unauthorized(String),
+    /// 401: 会话冲突——账号已在其他设备登录（令牌 sid 与服务端会话不一致）
+    ///
+    /// 与其他 401 的区别: 响应额外携带 `X-Auth-Reason: session-conflict` 头，
+    /// 便于前端跳过 refresh 直接提示"被挤下线"。
+    SessionConflict(String),
     /// 403: 已认证但无权限（权限不足/账号被禁用）
     Forbidden(String),
     /// 404: 目标资源不存在
@@ -38,6 +43,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(_) => 400,
             ApiError::Unauthorized(_) => 401,
+            ApiError::SessionConflict(_) => 401,
             ApiError::Forbidden(_) => 403,
             ApiError::NotFound(_) => 404,
             ApiError::TooManyRequests(_) => 429,
@@ -50,6 +56,7 @@ impl ApiError {
         match self {
             ApiError::BadRequest(m)
             | ApiError::Unauthorized(m)
+            | ApiError::SessionConflict(m)
             | ApiError::Forbidden(m)
             | ApiError::NotFound(m)
             | ApiError::TooManyRequests(m)
@@ -88,12 +95,22 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match &self {
             ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            ApiError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            ApiError::Unauthorized(_) | ApiError::SessionConflict(_) => StatusCode::UNAUTHORIZED,
             ApiError::Forbidden(_) => StatusCode::FORBIDDEN,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
             ApiError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
-        (status, Json(Rapi::<()>::err_with_code(self.code(), self.msg()))).into_response()
+        let code = self.code();
+        let msg = self.msg().to_string();
+        let mut response = (status, Json(Rapi::<()>::err_with_code(code, &msg))).into_response();
+        // 会话冲突附加专用响应头，前端据此跳过令牌刷新并给出"被挤下线"提示
+        if let ApiError::SessionConflict(_) = self {
+            response.headers_mut().insert(
+                HeaderName::from_static("x-auth-reason"),
+                HeaderValue::from_static("session-conflict"),
+            );
+        }
+        response
     }
 }

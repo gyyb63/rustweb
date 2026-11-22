@@ -2,10 +2,13 @@
 //!
 //! 在受保护路由上验证访问令牌（JWT）：
 //! 提取 Bearer → 黑名单检查 → 解码验签（区分过期/无效）→ 类型校验
-//! → 账号存在/启用状态校验 → 注入 AuthUser。
+//! → 账号存在/启用状态校验 → 会话互斥校验 → 注入 AuthUser。
 //!
 //! 账号状态校验每个请求查一次 `sys_user.status`（主键查询），
 //! 换取“禁用账号后旧令牌立即失效”的安全保证。
+//! 会话校验读取 `sys_user_session`：令牌中的 sid 与服务端当前会话不一致时
+//! 返回 401 会话冲突（携带 `X-Auth-Reason: session-conflict`），
+//! 实现"后登录踢掉先登录"。
 
 use axum::extract::{Request, State};
 use axum::http::header;
@@ -13,6 +16,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::modules::auth::repository::UserRepository;
+use crate::modules::auth::session::repository::SessionRepository;
 use crate::shared::{jwt, ApiError, AppState};
 
 /// 认证通过后的当前用户信息
@@ -57,7 +61,8 @@ pub fn extract_bearer_token(headers: &axum::http::HeaderMap) -> Result<String, A
 /// 3. 解码验签: 过期（ExpiredSignature）→ 401「令牌已过期」；其他错误 → 401「令牌无效」
 /// 4. 类型校验: 仅接受 "access" 令牌 → 401「令牌类型错误」
 /// 5. 账号状态校验: 用户不存在 → 401；已禁用/状态为 NULL → 403
-/// 6. 通过后将 AuthUser 注入请求扩展并放行
+/// 6. 会话互斥校验: sid 与服务端会话不一致/会话缺失 → 401 会话冲突
+/// 7. 通过后将 AuthUser 注入请求扩展并放行
 ///
 /// - state: 通过 `from_fn_with_state` 传入的应用状态（数据库 + 令牌黑名单）
 /// - req: 原始请求（可修改，用于注入扩展）
@@ -114,7 +119,28 @@ pub async fn auth_middleware(
         }
     }
 
-    // 6) 注入当前用户信息（下游通过 Extension<AuthUser> 提取）
+    // 6) 会话互斥校验: 账号在其他设备重新登录后，服务端会话记录被覆盖，
+    //    旧令牌的 sid 与表中 session_id 不再匹配 → 401 会话冲突。
+    match SessionRepository::find_by_user_id(&state.db, claims.sub).await {
+        Ok(Some(session)) => {
+            if session.session_id != claims.sid {
+                return ApiError::SessionConflict("账号已在其他设备登录，请重新登录".to_string())
+                    .into_response();
+            }
+            if session.expire_time <= chrono::Utc::now() {
+                return ApiError::Unauthorized("会话已过期，请重新登录".to_string()).into_response();
+            }
+        }
+        Ok(None) => {
+            return ApiError::SessionConflict("会话已失效，请重新登录".to_string()).into_response();
+        }
+        Err(e) => {
+            tracing::error!(user_id = claims.sub, "认证阶段查询会话失败: {:?}", e);
+            return ApiError::Internal("服务器内部错误".to_string()).into_response();
+        }
+    }
+
+    // 7) 注入当前用户信息（下游通过 Extension<AuthUser> 提取）
     req.extensions_mut().insert(AuthUser {
         user_id: claims.sub,
         username: claims.username,

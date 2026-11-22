@@ -28,6 +28,11 @@ pub struct Claims {
     pub iat: u64,
     /// token 类型："access" | "refresh"，用于区分访问/刷新令牌
     pub typ: String,
+    /// 会话 ID（UUID v4，对应 sys_user_session.session_id）
+    ///
+    /// 登录互斥的核心：同一账号的新登录会覆盖服务端会话记录，
+    /// 旧令牌虽未过期，但 sid 与服务端不一致，中间件与刷新接口均拒绝。
+    pub sid: String,
 }
 
 /// Token 类型枚举
@@ -69,6 +74,8 @@ pub struct TokenInput {
     pub roles: Vec<String>,
     /// 权限编码列表；refresh 令牌建议传空 Vec
     pub permissions: Vec<String>,
+    /// 会话 ID（登录时生成，access 与 refresh 令牌共用）
+    pub session_id: String,
 }
 
 /// 签发 JWT Token
@@ -93,6 +100,7 @@ pub fn encode_token(
         exp: (now + chrono::Duration::minutes(typ.expire_minutes())).timestamp() as u64,
         iat: now.timestamp() as u64,
         typ: typ.as_str().to_string(),
+        sid: input.session_id.clone(),
     };
     encode(
         &Header::default(),
@@ -114,5 +122,20 @@ pub fn decode_token(token: &str, secret: &[u8]) -> Result<Claims, jsonwebtoken::
     // jsonwebtoken 默认 leeway 为 60 秒（过期 60 秒内仍放行），
     // 置 0 使过期判定即时生效，保证中间件对过期令牌立刻返回 401
     validation.leeway = 0;
+    decode::<Claims>(token, &DecodingKey::from_secret(secret), &validation).map(|d| d.claims)
+}
+
+/// 解析令牌但不校验过期时间（登出场景使用）
+/// - token: 完整的 JWT 字符串
+/// - secret: 签名密钥
+/// - 返回: 载荷；签名错误或格式非法时返回错误
+///
+/// 说明: 用户可能在令牌过期后才点登出，此时仍需读出 sub/sid，
+///       以便清理服务端会话记录；仅关闭过期校验，签名校验照常执行。
+pub fn decode_token_allow_expired(token: &str, secret: &[u8]) -> Result<Claims, jsonwebtoken::errors::Error> {
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.validate_aud = false;
+    validation.leeway = 0;
+    validation.validate_exp = false;
     decode::<Claims>(token, &DecodingKey::from_secret(secret), &validation).map(|d| d.claims)
 }

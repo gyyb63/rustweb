@@ -5,11 +5,14 @@
 
 use std::collections::HashMap;
 
+use chrono::{Duration, Utc};
 use once_cell::sync::Lazy;
 use sea_orm::DatabaseConnection;
+use uuid::Uuid;
 
 use crate::modules::auth::model::{AuthResponse, LoginRequest, LoginResponse, RefreshRequest, UserResponse};
 use crate::modules::auth::repository::UserRepository;
+use crate::modules::auth::session::repository::SessionRepository;
 use crate::config::get_config;
 use crate::shared::{jwt, jwt::TokenType, validation, ApiError, LoginGuard, TokenBlacklist};
 
@@ -31,11 +34,14 @@ fn dummy_password_hash() -> String {
 /// - db: 数据库连接
 /// - guard: 登录失败频控（按用户名锁定）
 /// - data: 登录请求（用户名 + 密码）
+/// - login_ip: 登录 IP（由 handler 从请求头提取，可为 None）
+/// - user_agent: 客户端标识（由 handler 从请求头提取，可为 None）
 /// - 返回: 成功时返回令牌对与用户信息（含角色）；失败返回 ApiError
 ///   - 400 用户名/密码为空 / 401 用户名或密码错误 / 403 账号已禁用 / 429 失败次数超限
 ///
 /// 流程: 入参校验 → 频控检查 → 查用户 → bcrypt 密码校验（spawn_blocking）→
-///       状态校验 → 联表查询角色权限 → 签发 access/refresh 令牌对。
+///       状态校验 → 联表查询角色权限 → 生成会话 ID 并覆盖服务端会话 →
+///       签发携带 sid 的 access/refresh 令牌对。
 ///
 /// 安全要点：
 /// 1. 用户不存在时仍执行一次占位 bcrypt 校验，并返回与密码错误完全一致的 401；
@@ -45,6 +51,8 @@ pub async fn login_service(
     db: &DatabaseConnection,
     guard: &LoginGuard,
     data: LoginRequest,
+    login_ip: Option<String>,
+    user_agent: Option<String>,
 ) -> Result<LoginResponse, ApiError> {
     // 0) 入参归一化与校验
     let username = data.username.trim().to_string();
@@ -118,18 +126,36 @@ pub async fn login_service(
     // 5) 联表查询角色与权限编码（登录时查询并写入令牌 Claims）
     let (roles, permissions) = UserRepository::find_roles_by_user_id(db, user.id).await?;
 
-    // 6) 签发令牌对（refresh 令牌最小暴露，不携带角色权限）
+    // 6) 生成会话 ID 并写入服务端会话表
+    //    按 user_id 唯一键覆盖旧会话，新登录直接顶掉先登录的设备；
+    //    会话有效期与 refresh 令牌保持一致，过期后旧令牌无法通过中间件校验。
+    let session_id = Uuid::new_v4().to_string();
+    let expire_time = Utc::now()
+        + Duration::minutes(get_config().get_jwt_config().get_refresh_expire_minutes());
+    SessionRepository::replace_session(
+        db,
+        user.id,
+        &session_id,
+        expire_time,
+        login_ip,
+        user_agent,
+    )
+    .await?;
+
+    // 7) 签发令牌对（refresh 令牌最小暴露，不携带角色权限；两者共用同一 sid）
     let access_input = jwt::TokenInput {
         user_id: user.id,
         username: user.username.clone(),
         roles: roles.clone(),
         permissions: permissions.clone(),
+        session_id: session_id.clone(),
     };
     let refresh_input = jwt::TokenInput {
         user_id: user.id,
         username: user.username.clone(),
         roles: Vec::new(),
         permissions: Vec::new(),
+        session_id,
     };
     let access_token = jwt::encode_token(&access_input, TokenType::Access)
         .map_err(internal_token_error)?;
@@ -155,10 +181,11 @@ pub async fn login_service(
 /// - blacklist: 令牌黑名单（登出的 refresh 令牌不再可用）
 /// - data: 刷新请求（refresh token）
 /// - 返回: 成功时返回新的令牌对；失败返回 ApiError
-///   - 401 令牌过期/无效/类型错误/已注销 / 403 账号已禁用
+///   - 401 令牌过期/无效/类型错误/已注销/会话冲突 / 403 账号已禁用
 ///
 /// 流程: 解码校验（区分过期/无效）→ 类型校验（仅 refresh）→ 黑名单校验 →
-///       用户状态校验 → 重查角色权限（签发时刻查库，保证权限变更即时生效）→ 重签令牌对。
+///       会话互斥校验（sid 必须匹配服务端当前会话）→ 用户状态校验 →
+///       重查角色权限（签发时刻查库，保证权限变更即时生效）→ 沿用原 sid 重签令牌对。
 pub async fn refresh_service(
     db: &DatabaseConnection,
     blacklist: &TokenBlacklist,
@@ -188,7 +215,26 @@ pub async fn refresh_service(
         return Err(ApiError::Unauthorized("令牌已注销".to_string()));
     }
 
-    // 4) 校验用户仍存在且未被禁用（NULL 状态按最安全策略视为禁用）
+    // 4) 会话互斥校验: 被顶下线设备的 refresh 令牌不能再续命
+    //    刷新不轮换 sid，避免正常刷新把自己挤掉。
+    match SessionRepository::find_by_user_id(db, claims.sub).await? {
+        Some(session) if session.session_id != claims.sid => {
+            return Err(ApiError::SessionConflict(
+                "账号已在其他设备登录，请重新登录".to_string(),
+            ));
+        }
+        Some(session) if session.expire_time <= Utc::now() => {
+            return Err(ApiError::Unauthorized("会话已过期，请重新登录".to_string()));
+        }
+        None => {
+            return Err(ApiError::SessionConflict(
+                "会话已失效，请重新登录".to_string(),
+            ));
+        }
+        Some(_) => {}
+    }
+
+    // 5) 校验用户仍存在且未被禁用（NULL 状态按最安全策略视为禁用）
     let user = UserRepository::find_by_id(db, claims.sub)
         .await
         .map_err(|e| {
@@ -200,21 +246,23 @@ pub async fn refresh_service(
         return Err(ApiError::Forbidden("账号已禁用".to_string()));
     }
 
-    // 5) 重查角色权限（签发时刻允许查库，保证权限变更即时生效）
+    // 6) 重查角色权限（签发时刻允许查库，保证权限变更即时生效）
     let (roles, permissions) = UserRepository::find_roles_by_user_id(db, user.id).await?;
 
-    // 6) 重签令牌对
+    // 7) 沿用原 sid 重签令牌对（不轮换会话，避免刷新把当前设备挤掉）
     let access_input = jwt::TokenInput {
         user_id: user.id,
         username: user.username.clone(),
         roles,
         permissions,
+        session_id: claims.sid.clone(),
     };
     let refresh_input = jwt::TokenInput {
         user_id: user.id,
         username: user.username,
         roles: Vec::new(),
         permissions: Vec::new(),
+        session_id: claims.sid,
     };
     let access_token = jwt::encode_token(&access_input, TokenType::Access)
         .map_err(internal_token_error)?;
@@ -230,22 +278,28 @@ pub async fn refresh_service(
 }
 
 /// 登出业务用例
+/// - db: 数据库连接（用于清理服务端会话）
 /// - blacklist: 令牌黑名单
 /// - data: 待注销的令牌（access 或 refresh 均可）
 /// - 返回: 成功返回 ()；令牌为非法 JWT 格式时返回 400
 ///
 /// 说明: 令牌必须为可解析的合法 JWT（允许已过期）才加入黑名单，
-///       防止垃圾数据灌入内存集合；登出后该令牌在认证中间件/刷新接口中被拒绝。
-pub async fn logout_service(blacklist: &TokenBlacklist, data: RefreshRequest) -> Result<(), ApiError> {
+///       防止垃圾数据灌入内存集合；若令牌 sid 与服务端当前会话一致则删除该会话行，
+///       不一致时不删除（避免旧设备的登出请求误删后来设备的新会话）。
+pub async fn logout_service(
+    db: &DatabaseConnection,
+    blacklist: &TokenBlacklist,
+    data: RefreshRequest,
+) -> Result<(), ApiError> {
     let secret = get_config().get_jwt_config().get_secret().clone();
-    match jwt::decode_token(&data.token, secret.as_bytes()) {
-        Ok(_) => {}
-        Err(e) => {
-            use jsonwebtoken::errors::ErrorKind;
-            // 已过期的合法令牌同样允许注销
-            if e.kind() != &ErrorKind::ExpiredSignature {
-                return Err(ApiError::BadRequest("非法的令牌格式".to_string()));
-            }
+    // 允许已过期的合法令牌解析，以便读取 sub/sid 清理会话
+    let claims = jwt::decode_token_allow_expired(&data.token, secret.as_bytes())
+        .map_err(|_| ApiError::BadRequest("非法的令牌格式".to_string()))?;
+
+    // 仅清理与令牌 sid 匹配的当前会话，避免误删其他设备的会话
+    if let Some(session) = SessionRepository::find_by_user_id(db, claims.sub).await? {
+        if session.session_id == claims.sid {
+            SessionRepository::delete_by_user_and_session(db, claims.sub, &claims.sid).await?;
         }
     }
 
