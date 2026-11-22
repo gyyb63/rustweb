@@ -29,6 +29,39 @@ pub fn require_text(field: &str, value: &str, max_len: usize) -> Result<(), ApiE
     require_max_len(field, value, max_len)
 }
 
+/// 密码最小长度（字符数）
+pub const PASSWORD_MIN_CHARS: usize = 6;
+
+/// bcrypt 算法只使用密码的前 72 字节，超出部分会被静默截断。
+/// 为避免“设置了长密码但后段无效”，这里直接按字节数限制上限。
+pub const PASSWORD_MAX_BYTES: usize = 72;
+
+/// 校验登录密码强度
+///
+/// - 去除首尾空白后不能为空；
+/// - 至少 [`PASSWORD_MIN_CHARS`] 个字符；
+/// - 不超过 [`PASSWORD_MAX_BYTES`] 字节（bcrypt 的硬性上限）。
+///
+/// 注意：密码本身不做 trim，空格也是有效字符；只有“全空白”会被拒绝。
+pub fn require_password(field: &str, value: &str) -> Result<(), ApiError> {
+    if value.trim().is_empty() {
+        return Err(ApiError::BadRequest(format!("{}不能为空", field)));
+    }
+    if value.chars().count() < PASSWORD_MIN_CHARS {
+        return Err(ApiError::BadRequest(format!(
+            "{}长度不能少于 {} 个字符",
+            field, PASSWORD_MIN_CHARS
+        )));
+    }
+    if value.len() > PASSWORD_MAX_BYTES {
+        return Err(ApiError::BadRequest(format!(
+            "{}长度不能超过 {} 字节（约 24 个汉字）",
+            field, PASSWORD_MAX_BYTES
+        )));
+    }
+    Ok(())
+}
+
 /// 校验文本最大长度（按 Unicode 字符计数）
 pub fn require_max_len(field: &str, value: &str, max_len: usize) -> Result<(), ApiError> {
     if value.chars().count() > max_len {
@@ -160,6 +193,20 @@ mod tests {
         assert!(require_text("名称", "   ", 10).is_err());
         assert!(require_text("名称", "中药材", 3).is_ok());
         assert!(require_text("名称", "中药材", 2).is_err());
+    }
+
+    #[test]
+    fn password_requires_min_length_and_bcrypt_byte_limit() {
+        assert!(require_password("密码", "").is_err());
+        assert!(require_password("密码", "     ").is_err());
+        assert!(require_password("密码", "12345").is_err());
+        assert!(require_password("密码", "123456").is_ok());
+        // 72 个 ASCII 字符正好达到 bcrypt 上限
+        assert!(require_password("密码", &"a".repeat(72)).is_ok());
+        assert!(require_password("密码", &"a".repeat(73)).is_err());
+        // 24 个汉字 = 72 字节，恰好可用；25 个汉字 = 75 字节，超出上限
+        assert!(require_password("密码", &"中".repeat(24)).is_ok());
+        assert!(require_password("密码", &"中".repeat(25)).is_err());
     }
 
     #[test]

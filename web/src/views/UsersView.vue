@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Plus, Search } from '@lucide/vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import DataTable from '@/components/DataTable.vue'
@@ -20,16 +20,17 @@ import {
   type StoreOption,
   type UserItem,
 } from '@/api/user'
-import { getClaims } from '@/utils/token'
+import { isAdminUser } from '@/utils/token'
 import type { TagTone } from '@/types'
 
 const PAGE_SIZE = 10
+/** 与后端 `validation::PASSWORD_MIN_CHARS` 保持一致 */
+const PASSWORD_MIN_CHARS = 6
+/** 与后端 `validation::PASSWORD_MAX_BYTES` 保持一致（bcrypt 上限） */
+const PASSWORD_MAX_BYTES = 72
 
 /** 仅系统管理员可写，判断口径与路由守卫保持一致 */
-const isAdmin = computed(() => {
-  const claims = getClaims()
-  return !!claims && (claims.roles.includes('admin') || claims.permissions.includes('*'))
-})
+const isAdmin = computed(() => isAdminUser())
 
 const STATUS_LABEL: Record<number, string> = { 1: '启用', 0: '停用' }
 const STATUS_TONE: Record<number, TagTone> = { 1: 'emerald', 0: 'slate' }
@@ -84,7 +85,15 @@ const storeOptions = computed(() => [
 /** 新增表单：账号与初始密码仅新增时可填 */
 const createFields = computed<CrudField[]>(() => [
   { key: 'username', label: '登录账号', required: true, placeholder: '唯一账号' },
-  { key: 'password', label: '初始密码', type: 'password', required: true, placeholder: '请输入初始密码' },
+  {
+    key: 'password',
+    label: '初始密码',
+    type: 'password',
+    required: true,
+    minLength: PASSWORD_MIN_CHARS,
+    maxBytes: PASSWORD_MAX_BYTES,
+    placeholder: '至少 6 位，最多 72 字节',
+  },
   { key: 'name', label: '真实姓名', required: true },
   { key: 'phone', label: '手机号' },
   { key: 'email', label: '邮箱' },
@@ -102,7 +111,15 @@ const editFields = computed<CrudField[]>(() => [
 ])
 
 const resetFields: CrudField[] = [
-  { key: 'password', label: '新密码', type: 'password', required: true, placeholder: '请输入新密码' },
+  {
+    key: 'password',
+    label: '新密码',
+    type: 'password',
+    required: true,
+    minLength: PASSWORD_MIN_CHARS,
+    maxBytes: PASSWORD_MAX_BYTES,
+    placeholder: '至少 6 位，最多 72 字节',
+  },
 ]
 
 const activeFields = computed<CrudField[]>(() =>
@@ -134,7 +151,13 @@ const rows = computed(() =>
 )
 const paged = computed(() => ({ rows: rows.value, total: total.value, current: page.value }))
 
+/** 请求序号：只采纳最后一次响应，避免慢请求覆盖新结果 */
+let loadSeq = 0
+/** 关键词输入防抖定时器 */
+let keywordTimer: ReturnType<typeof setTimeout> | undefined
+
 async function loadUsers() {
+  const seq = ++loadSeq
   loading.value = true
   try {
     const resp = await listUsers({
@@ -145,13 +168,54 @@ async function loadUsers() {
       store_id: storeId.value === 'all' ? undefined : storeId.value,
       status: status.value === 'all' ? undefined : status.value,
     })
+    if (seq !== loadSeq) return
     users.value = resp.list
     total.value = resp.total
+
+    // 筛选后总数变小时，把停留在越界页的用户拉回最后一页
+    const maxPage = Math.max(1, Math.ceil(resp.total / PAGE_SIZE))
+    if (page.value > maxPage) {
+      page.value = maxPage
+      void loadUsers()
+    }
   } catch {
     // 保留上一次成功的数据，错误提示由请求拦截器统一处理
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
+}
+
+/** 取消尚未触发的关键词防抖请求 */
+function cancelKeywordTimer() {
+  if (keywordTimer) {
+    clearTimeout(keywordTimer)
+    keywordTimer = undefined
+  }
+}
+
+/** 关键词输入：防抖后回到第一页查询 */
+function onKeywordInput() {
+  page.value = 1
+  cancelKeywordTimer()
+  keywordTimer = setTimeout(() => {
+    keywordTimer = undefined
+    void loadUsers()
+  }, 300)
+}
+
+/** 下拉筛选变化：立即回到第一页查询 */
+function onFilterChange() {
+  cancelKeywordTimer()
+  page.value = 1
+  void loadUsers()
+}
+
+/** 翻页：只由分页组件触发，避免筛选时重复请求 */
+function onPageChange(next: number) {
+  if (next === page.value) return
+  cancelKeywordTimer()
+  page.value = next
+  void loadUsers()
 }
 
 async function loadOptions() {
@@ -173,7 +237,7 @@ function openCreate() {
     name: '',
     phone: '',
     email: '',
-    role_id: roles.value[0]?.id ?? '',
+    role_id: roles.value[0]?.id ?? null,
     store_id: null,
   }
   dialogVisible.value = true
@@ -188,7 +252,8 @@ function openEdit(row: { id: number }) {
     name: item.name,
     phone: item.phone,
     email: item.email,
-    role_id: item.role_id,
+    // 后端对无角色用户返回 0；回填为 null，强制管理员重新选择有效角色
+    role_id: item.role_id > 0 ? item.role_id : null,
     store_id: item.store_id,
   }
   dialogVisible.value = true
@@ -237,7 +302,10 @@ async function save(value: Record<string, unknown>) {
       ElMessage.success('用户已更新')
     }
     dialogVisible.value = false
+    cancelKeywordTimer()
     await loadUsers()
+  } catch {
+    // 失败时保持弹窗打开，错误提示由请求拦截器统一处理
   } finally {
     saving.value = false
   }
@@ -253,17 +321,24 @@ async function toggleStatus(row: { id: number; name: string; currentStatus: numb
   } catch {
     return
   }
-  await updateUserStatus(row.id, { status: next })
-  ElMessage.success(`用户已${action}`)
-  await loadUsers()
+  try {
+    await updateUserStatus(row.id, { status: next })
+    ElMessage.success(`用户已${action}`)
+    cancelKeywordTimer()
+    await loadUsers()
+  } catch {
+    // 错误提示由请求拦截器统一处理
+  }
 }
 
 function reset() {
+  cancelKeywordTimer()
   query.value = ''
   roleId.value = 'all'
   storeId.value = 'all'
   status.value = 'all'
   page.value = 1
+  // 重置由点击事件直接触发，只发一次请求
   void loadUsers()
 }
 
@@ -272,12 +347,11 @@ onMounted(() => {
   void loadUsers()
 })
 
-// 筛选变化只触发一次请求：已在第一页时主动加载，否则交给 page 的 watcher
-watch([query, roleId, storeId, status], () => {
-  if (page.value === 1) void loadUsers()
-  else page.value = 1
+onBeforeUnmount(() => {
+  cancelKeywordTimer()
+  // 让尚未返回的请求失效，避免卸载后写状态
+  loadSeq += 1
 })
-watch(page, () => void loadUsers())
 </script>
 
 <template>
@@ -292,18 +366,33 @@ watch(page, () => void loadUsers())
     </PageHeader>
 
     <FilterBar>
-      <el-input v-model="query" placeholder="搜索姓名 / 账号 / 手机号" clearable>
+      <el-input
+        v-model="query"
+        placeholder="搜索姓名 / 账号 / 手机号"
+        clearable
+        @input="onKeywordInput"
+      >
         <template #prefix>
           <Search :size="16" />
         </template>
       </el-input>
 
-      <el-select v-model="roleId" aria-label="角色筛选" placeholder="全部角色">
+      <el-select
+        v-model="roleId"
+        aria-label="角色筛选"
+        placeholder="全部角色"
+        @change="onFilterChange"
+      >
         <el-option value="all" label="全部角色" />
         <el-option v-for="role in roles" :key="role.id" :value="role.id" :label="role.role_name" />
       </el-select>
 
-      <el-select v-model="storeId" aria-label="门店筛选" placeholder="全部门店">
+      <el-select
+        v-model="storeId"
+        aria-label="门店筛选"
+        placeholder="全部门店"
+        @change="onFilterChange"
+      >
         <el-option value="all" label="全部门店" />
         <el-option
           v-for="store in stores"
@@ -313,7 +402,12 @@ watch(page, () => void loadUsers())
         />
       </el-select>
 
-      <el-select v-model="status" aria-label="状态筛选" placeholder="全部状态">
+      <el-select
+        v-model="status"
+        aria-label="状态筛选"
+        placeholder="全部状态"
+        @change="onFilterChange"
+      >
         <el-option value="all" label="全部状态" />
         <el-option :value="1" label="启用" />
         <el-option :value="0" label="停用" />
@@ -377,7 +471,7 @@ watch(page, () => void loadUsers())
           :total="paged.total"
           :page="paged.current"
           :page-size="PAGE_SIZE"
-          @update:page="page = $event"
+          @update:page="onPageChange"
         />
       </template>
     </DataTable>

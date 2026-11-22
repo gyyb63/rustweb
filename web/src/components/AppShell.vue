@@ -21,18 +21,24 @@ const drawerVisible = ref(false)
 
 const activeId = computed(() => String(route.name ?? 'dashboard'))
 const breadcrumbTitle = computed(() => route.meta.title ?? '')
-/** 系统管理员才展示用户管理菜单 */
-const isAdmin = computed(() => user.value?.roles.includes('admin') ?? false)
 
 /** 当前登录用户 */
-const user = ref<{ username: string; roles: string[] } | null>(null)
+const user = ref<{ username: string; roles: string[]; permissions: string[] } | null>(null)
 /** 已加载过的 access token，用于判断登录/刷新后是否需要重新拉取用户信息 */
 let loadedToken: string | null = null
+
+/** 系统管理员才展示用户管理菜单（口径与后端 PermissionPolicy("admin") 一致） */
+const isAdmin = computed(() => {
+  const current = user.value
+  return !!current && (current.roles.includes('admin') || current.permissions.includes('*'))
+})
 
 /** 从 JWT 载荷同步展示用户名与角色，避免等待接口期间显示“未登录” */
 function applyClaims() {
   const claims = getClaims()
-  user.value = claims ? { username: claims.username, roles: claims.roles } : null
+  user.value = claims
+    ? { username: claims.username, roles: claims.roles, permissions: claims.permissions }
+    : null
 }
 
 /**
@@ -57,6 +63,8 @@ async function loadUser() {
     user.value = {
       username: profile.username,
       roles: profile.roles,
+      // /auth/me 不返回权限编码，从当前 JWT 载荷补齐（用于菜单门禁）
+      permissions: getClaims()?.permissions ?? [],
     }
   } catch {
     // 接口不可用时退回 JWT 载荷；令牌失效时 applyClaims 会得到 null

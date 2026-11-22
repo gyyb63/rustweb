@@ -93,3 +93,15 @@ export function can(permission: string): boolean {
   if (!claims) return false
   return claims.permissions.includes('*') || claims.permissions.includes(permission)
 }
+
+/**
+ * 当前登录用户是否为系统管理员
+ *
+ * 判断口径与后端 `PermissionPolicy("admin")` 保持一致：
+ * 角色编码含 `admin`，或权限编码含 `*`。
+ */
+export function isAdminUser(): boolean {
+  const claims = getClaims()
+  if (!claims) return false
+  return claims.roles.includes('admin') || claims.permissions.includes('*')
+}

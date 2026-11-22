@@ -62,7 +62,7 @@ pub async fn reset_password(
     Path(IdPath { id }): Path<IdPath>,
     Json(data): Json<ResetPasswordRequest>,
 ) -> Result<Rapi<()>, ApiError> {
-    UserService::reset_password(&state.db, id, data).await?;
+    UserService::reset_password(&state.db, &state.login_guard, id, data).await?;
     Ok(Rapi::chenggon(()))
 }
 
@@ -96,6 +96,7 @@ pub async fn role_options(
 /// 从请求头提取客户端 IP（兼容反向代理）
 ///
 /// 优先取 `X-Forwarded-For` 第一段，其次 `X-Real-IP`；都没有则返回 None。
+/// 表字段为 `varchar(50)`，超长（如伪造头）按字符截断，避免日志写入失败。
 fn client_ip(headers: &HeaderMap) -> Option<String> {
     for name in ["x-forwarded-for", "x-real-ip"] {
         if let Some(value) = headers.get(name).and_then(|v| v.to_str().ok()) {
@@ -104,7 +105,9 @@ fn client_ip(headers: &HeaderMap) -> Option<String> {
                 .next()
                 .unwrap_or_default()
                 .trim()
-                .to_string();
+                .chars()
+                .take(50)
+                .collect::<String>();
             if !ip.is_empty() {
                 return Some(ip);
             }

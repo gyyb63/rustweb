@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
-import { getAccessToken, getClaims, getRefreshToken, isAccessTokenExpired } from '@/utils/token'
+import { getAccessToken, getRefreshToken, isAccessTokenExpired, isAdminUser } from '@/utils/token'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -120,7 +120,7 @@ router.beforeEach((to, _from, next) => {
   }
 
   // 用户管理仅系统管理员可进入，直接输入地址也拦截
-  if (to.meta.requiresAdmin && !getClaims()?.roles.includes('admin')) {
+  if (to.meta.requiresAdmin && !isAdminUser()) {
     return next('/dashboard')
   }
 

@@ -51,18 +51,3 @@ export interface BatchRow {
   qc: QcResult
   status: BatchStatus
 }
-
-/* ---------- 用户 ---------- */
-
-export type UserRole = '系统管理员' | '库存管理员' | '调剂药师' | '普通用户'
-export type UserStatus = '启用' | '停用'
-
-export interface UserRow {
-  name: string
-  account: string
-  phone: string
-  role: UserRole
-  store: string
-  status: UserStatus
-  lastLogin: string
-}

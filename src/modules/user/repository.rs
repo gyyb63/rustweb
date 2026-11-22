@@ -263,10 +263,16 @@ impl UserManageRepository {
             .await
     }
 
-    /// 查询全部门店（名称映射用，包含已停用门店，避免历史分配显示为空）
-    pub async fn find_all_stores(db: &DatabaseConnection) -> Result<Vec<sys_store::Model>, DbErr> {
+    /// 按 ID 批量查询门店（名称映射用，包含已停用门店，避免历史分配显示为空）
+    pub async fn find_stores_by_ids(
+        db: &DatabaseConnection,
+        ids: &[i32],
+    ) -> Result<Vec<sys_store::Model>, DbErr> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
         sys_store::Entity::find()
-            .order_by_asc(sys_store::Column::Id)
+            .filter(sys_store::Column::Id.is_in(ids.to_vec()))
             .all(db)
             .await
     }
@@ -277,6 +283,67 @@ impl UserManageRepository {
             .order_by_asc(sys_role::Column::Id)
             .all(db)
             .await
+    }
+
+    /// 判断用户是否拥有指定角色编码（多角色数据下也能正确判断）
+    pub async fn user_has_role_code(
+        db: &DatabaseConnection,
+        user_id: i32,
+        role_code: &str,
+    ) -> Result<bool, DbErr> {
+        let role = sys_role::Entity::find()
+            .filter(sys_role::Column::RoleCode.eq(role_code))
+            .one(db)
+            .await?;
+        let Some(role) = role else {
+            return Ok(false);
+        };
+        let count = sys_user_role::Entity::find()
+            .filter(sys_user_role::Column::UserId.eq(user_id))
+            .filter(sys_user_role::Column::RoleId.eq(role.id))
+            .count(db)
+            .await?;
+        Ok(count > 0)
+    }
+
+    /// 统计拥有指定角色编码且状态为启用的用户数
+    ///
+    /// 用于保护“系统至少保留一个启用的管理员”这条业务规则。
+    pub async fn count_enabled_users_by_role_code(
+        db: &DatabaseConnection,
+        role_code: &str,
+    ) -> Result<u64, DbErr> {
+        let role = sys_role::Entity::find()
+            .filter(sys_role::Column::RoleCode.eq(role_code))
+            .one(db)
+            .await?;
+        let Some(role) = role else {
+            return Ok(0);
+        };
+        let subquery = sys_user_role::Entity::find()
+            .select_only()
+            .column(sys_user_role::Column::UserId)
+            .filter(sys_user_role::Column::RoleId.eq(role.id))
+            .into_query();
+        sys_user::Entity::find()
+            .filter(sys_user::Column::Id.in_subquery(subquery))
+            .filter(sys_user::Column::Status.eq(1))
+            .count(db)
+            .await
+    }
+
+    /// 删除指定时间之前的登录日志，返回删除条数
+    ///
+    /// 用于日志保留策略；调用方应做失败兜底，不能影响登录主流程。
+    pub async fn delete_login_logs_before(
+        db: &DatabaseConnection,
+        cutoff: DateTime<Utc>,
+    ) -> Result<u64, DbErr> {
+        let result = sys_user_login_log::Entity::delete_many()
+            .filter(sys_user_login_log::Column::LoginTime.lt(cutoff))
+            .exec(db)
+            .await?;
+        Ok(result.rows_affected)
     }
 
     /// 按账号查询用户 ID（登录日志写入用；不存在时返回 0）

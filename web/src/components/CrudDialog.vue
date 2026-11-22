@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { FormRules } from 'element-plus'
+import type { FormItemRule, FormRules } from 'element-plus'
 
 /** 表单字段定义 */
 export interface CrudField {
@@ -18,6 +18,10 @@ export interface CrudField {
   placeholder?: string
   /** 数字精度，默认 2 */
   precision?: number
+  /** 文本最小字符数（如密码最小长度） */
+  minLength?: number
+  /** 文本最大字节数（按 UTF-8 计算，如 bcrypt 的 72 字节上限） */
+  maxBytes?: number
 }
 
 const props = defineProps<{
@@ -46,14 +50,42 @@ const form = ref<Record<string, unknown>>({})
 const rules = computed<FormRules>(() => {
   const result: FormRules = {}
   props.fields.forEach((field) => {
+    const fieldRules: FormItemRule[] = []
+
     if (field.required) {
-      result[field.key] = [
-        {
-          required: true,
-          message: `请输入${field.label}`,
-          trigger: field.type === 'select' ? 'change' : 'blur',
+      fieldRules.push({
+        required: true,
+        message: `请输入${field.label}`,
+        trigger: field.type === 'select' ? 'change' : 'blur',
+      })
+    }
+
+    // 长度/字节限制统一用自定义校验：空值交给 required 规则，避免重复提示
+    if (field.minLength || field.maxBytes) {
+      fieldRules.push({
+        validator: (_rule, value, callback) => {
+          const text = String(value ?? '')
+          if (!text) {
+            callback()
+            return
+          }
+          if (field.minLength && [...text].length < field.minLength) {
+            callback(new Error(`${field.label}不能少于 ${field.minLength} 个字符`))
+            return
+          }
+          const bytes = new TextEncoder().encode(text).length
+          if (field.maxBytes && bytes > field.maxBytes) {
+            callback(new Error(`${field.label}不能超过 ${field.maxBytes} 字节（约 24 个汉字）`))
+            return
+          }
+          callback()
         },
-      ]
+        trigger: 'blur',
+      })
+    }
+
+    if (fieldRules.length > 0) {
+      result[field.key] = fieldRules
     }
   })
   return result
