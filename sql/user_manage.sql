@@ -14,6 +14,9 @@
 --   - sys_user_profile.user_id         -> sys_user.id（一对一）
 --   - sys_user_profile.store_id        -> sys_store.id
 --   - sys_user_login_log.user_id       -> sys_user.id
+--
+-- ⚠️ 注意：本脚本会先 DROP 三张扩展表，重复执行会清空已有门店 / 用户档案 /
+--    登录日志数据。仅用于初始化或开发环境重置，生产环境请勿直接执行。
 -- ============================================================
 use herb;
 
@@ -91,6 +94,8 @@ insert into sys_user_profile(id, user_id, store_id, avatar_url) values
 (5, 5, 5, null);
 
 -- 登录日志（5 条成功 + 2 条失败，用于展示“最近登录”）
+-- 说明：应用连接会设置 time_zone='+00:00'，以下时间按 UTC 存储；
+--       前端按浏览器本地时区展示（东八区会 +8 小时）。
 insert into sys_user_login_log(id, user_id, username, login_time, ip, user_agent, success, fail_reason) values
 (1, 1, 'admin',    '2026-11-21 08:30:00', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 1, null),
 (2, 2, 'zhangwei', '2026-11-21 07:45:00', '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 1, null),
