@@ -87,6 +87,24 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '批次溯源', requiresAuth: true },
   },
   {
+    path: '/formula',
+    name: 'formula',
+    component: () => import('@/views/FormulaView.vue'),
+    meta: { title: '药方管理', requiresAuth: true },
+  },
+  {
+    path: '/decoction',
+    name: 'decoction',
+    component: () => import('@/views/DecoctionView.vue'),
+    meta: { title: '熬药记录', requiresAuth: true },
+  },
+  {
+    path: '/unit-conversion',
+    name: 'unitConversion',
+    component: () => import('@/views/UnitConversionView.vue'),
+    meta: { title: '单位换算', requiresAuth: true },
+  },
+  {
     path: '/users',
     name: 'users',
     component: () => import('@/views/UsersView.vue'),

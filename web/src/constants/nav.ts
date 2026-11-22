@@ -1,4 +1,4 @@
-import { ClipboardList, GitBranch, LayoutDashboard, Package, Users, Building, ShoppingCart, DollarSign, ShieldCheck, Flame, UserCog } from '@lucide/vue'
+import { ClipboardList, GitBranch, LayoutDashboard, Package, Users, Building, ShoppingCart, DollarSign, ShieldCheck, Flame, UserCog, NotebookPen, CookingPot, ArrowLeftRight } from '@lucide/vue'
 import type { LucideIcon } from '@lucide/vue'
 
 export interface NavItem {
@@ -21,5 +21,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'herbBase', label: '药材基本信息', icon: Flame },
   { id: 'prescription', label: '处方调剂管理', icon: ClipboardList },
   { id: 'traceability', label: '批次溯源', icon: GitBranch },
+  { id: 'formula', label: '药方管理', icon: NotebookPen },
+  { id: 'decoction', label: '熬药记录', icon: CookingPot },
+  { id: 'unitConversion', label: '单位换算', icon: ArrowLeftRight },
   { id: 'users', label: '用户管理', icon: UserCog, adminOnly: true },
 ]
