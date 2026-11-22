@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, ChevronRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, Power, Sun, X } from '@lucide/vue'
+import { Bell, Moon, PanelLeftClose, PanelLeftOpen, Power, Sun } from '@lucide/vue'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SidebarNav from '@/components/SidebarNav.vue'
@@ -21,8 +21,29 @@ const hasToken = ref(Boolean(getAccessToken()))
 /** 移动端侧边抽屉是否展开 */
 const drawerVisible = ref(false)
 
+/** 是否为移动端视口（侧栏改为抽屉展示），与 CSS 断点保持一致 */
+const isMobile = ref(false)
+const MOBILE_QUERY = '(max-width: 1023px)'
+let mobileQuery: MediaQueryList | null = null
+
+/** 菜单是否处于展开状态：桌面看侧栏宽度，移动端看抽屉 */
+const sidebarOpen = computed(() =>
+  isMobile.value ? drawerVisible.value : !sidebarCollapsed.value,
+)
+
+/** 收缩按钮的提示文案 */
+const sidebarToggleLabel = computed(() => {
+  if (isMobile.value) return drawerVisible.value ? '关闭菜单' : '打开菜单'
+  return sidebarCollapsed.value ? '展开侧边栏' : '收起侧边栏'
+})
+
+/** 视口跨过断点：回到桌面时关闭抽屉，避免状态残留 */
+function handleViewportChange(event: MediaQueryListEvent) {
+  isMobile.value = event.matches
+  if (!event.matches) drawerVisible.value = false
+}
+
 const activeId = computed(() => String(route.name ?? 'dashboard'))
-const breadcrumbTitle = computed(() => route.meta.title ?? '')
 
 /** 当前登录用户 */
 const user = ref<{ username: string; roles: string[]; permissions: string[] } | null>(null)
@@ -81,6 +102,12 @@ function handleNavigate(id: string) {
   drawerVisible.value = false
 }
 
+/** 菜单统一入口：桌面端切换侧栏宽度，移动端切换抽屉开合 */
+function handleSidebarToggle() {
+  if (isMobile.value) drawerVisible.value = !drawerVisible.value
+  else toggleSidebar()
+}
+
 async function handleLogout() {
   // access 与 refresh 都加入服务端黑名单，避免刷新令牌泄露后继续换发
   const tokens = [getAccessToken(), getRefreshToken()].filter(
@@ -106,6 +133,13 @@ onMounted(() => {
   syncTheme()
   syncSidebar()
   loadUser()
+  mobileQuery = window.matchMedia(MOBILE_QUERY)
+  isMobile.value = mobileQuery.matches
+  mobileQuery.addEventListener('change', handleViewportChange)
+})
+
+onUnmounted(() => {
+  mobileQuery?.removeEventListener('change', handleViewportChange)
 })
 </script>
 
@@ -141,10 +175,11 @@ onMounted(() => {
           <button
             type="button"
             class="app-shell__icon-btn app-shell__drawer-close"
-            aria-label="关闭菜单"
-            @click="drawerVisible = false"
+            :aria-label="sidebarToggleLabel"
+            :title="sidebarToggleLabel"
+            @click="handleSidebarToggle"
           >
-            <X :size="18" />
+            <PanelLeftClose :size="19" />
           </button>
         </BrandLogo>
         <SidebarNav
@@ -162,31 +197,15 @@ onMounted(() => {
       <header v-if="hasToken" class="app-shell__header">
         <div class="app-shell__header-left">
           <button
-            v-if="hasToken"
-            type="button"
-            class="app-shell__icon-btn app-shell__menu-btn"
-            aria-label="打开菜单"
-            @click="drawerVisible = true"
-          >
-            <Menu :size="20" />
-          </button>
-
-          <button
             type="button"
             class="app-shell__icon-btn app-shell__collapse-btn"
-            :aria-label="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
-            :title="sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'"
-            @click="toggleSidebar"
+            :aria-label="sidebarToggleLabel"
+            :title="sidebarToggleLabel"
+            @click="handleSidebarToggle"
           >
-            <PanelLeftOpen v-if="sidebarCollapsed" :size="19" />
-            <PanelLeftClose v-else :size="19" />
+            <PanelLeftClose v-if="sidebarOpen" :size="19" />
+            <PanelLeftOpen v-else :size="19" />
           </button>
-
-          <nav aria-label="面包屑" class="app-shell__breadcrumb">
-            <span class="app-shell__breadcrumb-root">首页</span>
-            <ChevronRight class="app-shell__breadcrumb-sep" :size="15" />
-            <span class="app-shell__breadcrumb-current">{{ breadcrumbTitle }}</span>
-          </nav>
         </div>
 
         <div class="app-shell__header-right">
@@ -333,30 +352,6 @@ onMounted(() => {
   gap: 12px;
 }
 
-.app-shell__breadcrumb {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.app-shell__breadcrumb-root {
-  color: var(--bc-text-muted);
-}
-
-.app-shell__breadcrumb-sep {
-  color: #475569;
-}
-
-.app-shell__breadcrumb-current {
-  overflow: hidden;
-  font-weight: 500;
-  color: var(--bc-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .app-shell__header-right {
   display: flex;
   align-items: center;
@@ -387,14 +382,8 @@ onMounted(() => {
   color: var(--bc-brand);
 }
 
-.app-shell__menu-btn,
 .app-shell__drawer-close {
   margin-left: auto;
-}
-
-/* 收缩按钮只在桌面端显示，移动端仍使用抽屉与汉堡按钮 */
-.app-shell__collapse-btn {
-  display: none;
 }
 
 .app-shell__notice :deep(.el-badge__content.is-fixed.is-dot) {
@@ -519,15 +508,6 @@ onMounted(() => {
 @media (min-width: 1024px) {
   .app-shell__container {
     padding: 32px;
-  }
-
-  .app-shell__collapse-btn {
-    display: inline-flex;
-  }
-
-  /* 桌面端有固定侧栏，移动端汉堡按钮不再需要 */
-  .app-shell__menu-btn {
-    display: none;
   }
 }
 </style>
