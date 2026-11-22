@@ -328,7 +328,7 @@ watch(page, () => void loadDecoctions())
         </template>
       </el-table-column>
       <el-table-column prop="createTime" label="创建时间" min-width="170" />
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="300" fixed="right" class-name="decoction-actions-cell">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
@@ -488,15 +488,23 @@ watch(page, () => void loadDecoctions())
 .row-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* 收紧操作列单元格内边距，给一行按钮留足空间 */
+:deep(.decoction-actions-cell .cell) {
+  padding: 0 8px;
 }
 
 .row-actions .el-button.is-link {
+  flex-shrink: 0;
   height: auto;
   padding: 0;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   vertical-align: baseline;
 }
 
