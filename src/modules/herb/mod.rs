@@ -7,13 +7,16 @@ pub mod category;
 pub mod customer;
 pub mod herb_base;
 pub mod inventory;
+pub mod lookup;
 pub mod material;
 pub mod origin;
 pub mod origin_material;
+pub mod prescription;
 pub mod purchase;
 pub mod quality;
 pub mod sale;
 pub mod supplier;
+pub mod traceability;
 use axum::Router;
 use crate::shared::AppState;
 
@@ -31,5 +34,7 @@ pub fn routes(state: AppState) -> Router<AppState> {
         .merge(inventory::routes(state.clone()))
         .merge(quality::routes(state.clone()))
         .merge(herb_base::routes(state.clone()))
+        .merge(traceability::routes(state.clone()))
+        .merge(prescription::routes(state.clone()))
         .with_state(state)
 }

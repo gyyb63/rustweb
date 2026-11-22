@@ -3,6 +3,7 @@
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
 use crate::shared::{is_unique_violation, money, validation, ApiError};
 use crate::modules::herb::inventory::{entity, repository::InventoryRepository, model::*};
+use crate::modules::herb::lookup;
 
 /// 库存允许的状态：0=正常, 1=预警, 2=缺货
 const INVENTORY_STATUSES: &[i32] = &[0, 1, 2];
@@ -72,7 +73,7 @@ impl InventoryService {
         let model = InventoryRepository::find_by_id(db, result.last_insert_id).await?
             .ok_or_else(|| ApiError::Internal("创建后查询失败".to_string()))?;
 
-        Ok(model.into())
+        Self::to_response(db, model).await
     }
 
     /// 更新库存
@@ -187,7 +188,7 @@ impl InventoryService {
         let updated = InventoryRepository::find_by_id(db, id).await?
             .ok_or_else(|| ApiError::Internal("更新后查询失败".to_string()))?;
 
-        Ok(updated.into())
+        Self::to_response(db, updated).await
     }
 
     /// 数量与单价校验（创建/更新共用）
@@ -224,11 +225,22 @@ impl InventoryService {
         Ok(())
     }
 
+    /// 将库存实体转换为响应，并回填药材名称
+    async fn to_response(
+        db: &DatabaseConnection,
+        model: crate::modules::herb::inventory::entity::Model,
+    ) -> Result<InventoryResponse, ApiError> {
+        let mut response: InventoryResponse = model.into();
+        let names = lookup::material_name_map(db, &[response.material_id]).await?;
+        response.material_name = names.get(&response.material_id).cloned();
+        Ok(response)
+    }
+
     /// 获取详情
     pub async fn get_by_id(db: &DatabaseConnection, id: i32) -> Result<InventoryResponse, ApiError> {
-        InventoryRepository::find_by_id(db, id).await?
-            .map(Into::into)
-            .ok_or_else(|| ApiError::NotFound("库存记录不存在".to_string()))
+        let model = InventoryRepository::find_by_id(db, id).await?
+            .ok_or_else(|| ApiError::NotFound("库存记录不存在".to_string()))?;
+        Self::to_response(db, model).await
     }
 
     /// 分页列表
@@ -245,7 +257,18 @@ impl InventoryService {
             params.status,
         ).await?;
 
-        let list = items.into_iter().map(Into::into).collect();
+        let material_ids: Vec<i32> = items.iter().map(|item| item.material_id).collect();
+        let names = lookup::material_name_map(db, &material_ids).await?;
+        let list = items
+            .into_iter()
+            .map(|item| {
+                let material_id = item.material_id;
+                let mut response: InventoryResponse = item.into();
+                response.material_name = names.get(&material_id).cloned();
+                response
+            })
+            .collect();
+
         Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 

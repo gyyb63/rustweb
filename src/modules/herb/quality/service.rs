@@ -2,6 +2,7 @@
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
 use crate::shared::{is_unique_violation, validation, ApiError};
+use crate::modules::herb::lookup;
 use crate::modules::herb::quality::{entity, repository::QualityRepository, model::*};
 
 /// 检验结论允许的取值：0=不合格, 1=合格
@@ -64,7 +65,7 @@ impl QualityService {
         let model = QualityRepository::find_by_id(db, result.last_insert_id).await?
             .ok_or_else(|| ApiError::Internal("创建后查询失败".to_string()))?;
 
-        Ok(model.into())
+        Self::to_response(db, model).await
     }
 
     /// 更新质量检验
@@ -134,7 +135,7 @@ impl QualityService {
         let updated = QualityRepository::find_by_id(db, id).await?
             .ok_or_else(|| ApiError::Internal("更新后查询失败".to_string()))?;
 
-        Ok(updated.into())
+        Self::to_response(db, updated).await
     }
 
     /// 删除质量检验
@@ -153,11 +154,22 @@ impl QualityService {
         Ok(())
     }
 
+    /// 将检验实体转换为响应，并回填药材名称
+    async fn to_response(
+        db: &DatabaseConnection,
+        model: crate::modules::herb::quality::entity::Model,
+    ) -> Result<QualityInspectionResponse, ApiError> {
+        let mut response: QualityInspectionResponse = model.into();
+        let names = lookup::material_name_map(db, &[response.material_id]).await?;
+        response.material_name = names.get(&response.material_id).cloned();
+        Ok(response)
+    }
+
     /// 获取详情
     pub async fn get_by_id(db: &DatabaseConnection, id: i32) -> Result<QualityInspectionResponse, ApiError> {
-        QualityRepository::find_by_id(db, id).await?
-            .map(Into::into)
-            .ok_or_else(|| ApiError::NotFound("质量检验记录不存在".to_string()))
+        let model = QualityRepository::find_by_id(db, id).await?
+            .ok_or_else(|| ApiError::NotFound("质量检验记录不存在".to_string()))?;
+        Self::to_response(db, model).await
     }
 
     /// 分页列表
@@ -174,7 +186,18 @@ impl QualityService {
             params.qualified,
         ).await?;
 
-        let list = items.into_iter().map(Into::into).collect();
+        let material_ids: Vec<i32> = items.iter().map(|item| item.material_id).collect();
+        let names = lookup::material_name_map(db, &material_ids).await?;
+        let list = items
+            .into_iter()
+            .map(|item| {
+                let material_id = item.material_id;
+                let mut response: QualityInspectionResponse = item.into();
+                response.material_name = names.get(&material_id).cloned();
+                response
+            })
+            .collect();
+
         Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 

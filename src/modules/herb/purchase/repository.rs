@@ -68,6 +68,52 @@ impl PurchaseRepository {
             .await
     }
 
+    /// 批量获取多个订单的明细，避免列表页逐单查询
+    pub async fn find_items_by_order_ids(
+        db: &DatabaseConnection,
+        order_ids: &[i32],
+    ) -> Result<Vec<purchase_item::Model>, DbErr> {
+        if order_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        ItemEntity::find()
+            .filter(ItemColumn::OrderId.is_in(order_ids.to_vec()))
+            .order_by_asc(ItemColumn::OrderId)
+            .order_by_asc(ItemColumn::Id)
+            .all(db)
+            .await
+    }
+
+    /// 按药材 + 批次查询采购明细，供批次溯源使用
+    pub async fn find_items_by_material_and_batch(
+        db: &DatabaseConnection,
+        material_id: i32,
+        batch_no: &str,
+    ) -> Result<Vec<purchase_item::Model>, DbErr> {
+        ItemEntity::find()
+            .filter(ItemColumn::MaterialId.eq(material_id))
+            .filter(ItemColumn::BatchNo.eq(batch_no))
+            .order_by_asc(ItemColumn::Id)
+            .all(db)
+            .await
+    }
+
+    /// 按 ID 批量查询订单
+    pub async fn find_orders_by_ids(
+        db: &DatabaseConnection,
+        ids: &[i32],
+    ) -> Result<Vec<purchase_order::Model>, DbErr> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        OrderEntity::find()
+            .filter(OrderColumn::Id.is_in(ids.to_vec()))
+            .all(db)
+            .await
+    }
+
     /// 创建订单并返回插入 ID
     pub async fn insert_order(
         db: &impl ConnectionTrait,

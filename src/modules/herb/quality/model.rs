@@ -74,6 +74,8 @@ pub struct QualityInspectionResponse {
     pub id: i32,
     pub inspection_code: String,
     pub material_id: i32,
+    /// 药材名称（由 service 层批量回填）
+    pub material_name: Option<String>,
     pub batch_no: String,
     pub inspection_item: String,
     pub result: Option<String>,
@@ -91,6 +93,7 @@ impl From<crate::modules::herb::quality::entity::Model> for QualityInspectionRes
             id: m.id,
             inspection_code: m.inspection_code,
             material_id: m.material_id,
+            material_name: None,
             batch_no: m.batch_no,
             inspection_item: m.inspection_item,
             result: m.result,

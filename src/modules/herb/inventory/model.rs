@@ -81,6 +81,8 @@ impl InventoryQueryParams {
 pub struct InventoryResponse {
     pub id: i32,
     pub material_id: i32,
+    /// 药材名称（由 service 层批量回填）
+    pub material_name: Option<String>,
     pub batch_no: String,
     pub quantity: Decimal,
     pub available_quantity: Decimal,
@@ -99,6 +101,7 @@ impl From<crate::modules::herb::inventory::entity::Model> for InventoryResponse 
         Self {
             id: m.id,
             material_id: m.material_id,
+            material_name: None,
             batch_no: m.batch_no,
             quantity: m.quantity,
             available_quantity: m.available_quantity,

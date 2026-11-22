@@ -75,6 +75,8 @@ impl HerbBaseQueryParams {
 pub struct HerbBaseResponse {
     pub id: i32,
     pub material_code: String,
+    /// 药材名称（按 material_code 关联 herb_material 回填）
+    pub material_name: Option<String>,
     pub latin_name: Option<String>,
     pub source_part: Option<String>,
     pub xing: Option<String>,
@@ -94,6 +96,7 @@ impl From<crate::modules::herb::herb_base::entity::Model> for HerbBaseResponse {
         Self {
             id: m.id,
             material_code: m.material_code,
+            material_name: None,
             latin_name: m.latin_name,
             source_part: m.source_part,
             xing: m.xing,

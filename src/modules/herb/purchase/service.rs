@@ -1,9 +1,12 @@
 //! 采购业务逻辑层
 
+use std::collections::HashMap;
+
 use chrono::Utc;
 use rust_decimal::Decimal;
 use sea_orm::{EntityTrait, QueryOrder, TransactionTrait};
 use crate::shared::{is_unique_violation, money, order_code, validation, ApiError};
+use crate::modules::herb::lookup;
 use crate::modules::herb::purchase::entity::{
     purchase_order, purchase_item,
 };
@@ -195,16 +198,20 @@ impl PurchaseService {
         Ok(())
     }
 
-    /// 获取采购订单详情（含明细）
-    pub async fn get_order_by_id(db: &sea_orm::DatabaseConnection, id: i32) -> Result<PurchaseOrderResponse, ApiError> {
-        let order = PurchaseRepository::find_order_by_id(db, id).await?
-            .ok_or_else(|| ApiError::NotFound("采购订单不存在".to_string()))?;
-        let items = PurchaseRepository::find_items_by_order(db, id).await?;
+    /// 组装采购订单响应（回填供应商 / 药材名称）
+    fn build_order_response(
+        order: purchase_order::Model,
+        items: Vec<purchase_item::Model>,
+        supplier_names: &HashMap<i32, String>,
+        material_names: &HashMap<i32, String>,
+    ) -> PurchaseOrderResponse {
+        let supplier_name = supplier_names.get(&order.supplier_id).cloned();
 
-        Ok(PurchaseOrderResponse {
+        PurchaseOrderResponse {
             id: order.id,
             order_code: order.order_code,
             supplier_id: order.supplier_id,
+            supplier_name,
             purchase_date: order.purchase_date.format("%Y-%m-%d %H:%M:%S").to_string(),
             total_amount: order.total_amount,
             status: order.status,
@@ -212,21 +219,46 @@ impl PurchaseService {
             remarks: order.remarks,
             create_time: order.create_time.to_rfc3339(),
             update_time: order.update_time.to_rfc3339(),
-            items: items.into_iter().map(|it| PurchaseItemResponse {
-                id: it.id,
-                order_id: it.order_id,
-                material_id: it.material_id,
-                quantity: it.quantity,
-                unit: it.unit,
-                unit_price: it.unit_price,
-                total_price: it.total_price,
-                batch_no: it.batch_no,
-                production_date: it.production_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                expiry_date: it.expiry_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                create_time: it.create_time.to_rfc3339(),
-                update_time: it.update_time.to_rfc3339(),
-            }).collect(),
-        })
+            items: items
+                .into_iter()
+                .map(|it| {
+                    let material_name = material_names.get(&it.material_id).cloned();
+                    PurchaseItemResponse {
+                        id: it.id,
+                        order_id: it.order_id,
+                        material_id: it.material_id,
+                        material_name,
+                        quantity: it.quantity,
+                        unit: it.unit,
+                        unit_price: it.unit_price,
+                        total_price: it.total_price,
+                        batch_no: it.batch_no,
+                        production_date: it.production_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                        expiry_date: it.expiry_date.map(|d| d.format("%Y-%m-%d").to_string()),
+                        create_time: it.create_time.to_rfc3339(),
+                        update_time: it.update_time.to_rfc3339(),
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// 获取采购订单详情（含明细）
+    pub async fn get_order_by_id(db: &sea_orm::DatabaseConnection, id: i32) -> Result<PurchaseOrderResponse, ApiError> {
+        let order = PurchaseRepository::find_order_by_id(db, id).await?
+            .ok_or_else(|| ApiError::NotFound("采购订单不存在".to_string()))?;
+        let items = PurchaseRepository::find_items_by_order(db, id).await?;
+
+        let supplier_names = lookup::supplier_name_map(db, &[order.supplier_id]).await?;
+        let material_ids: Vec<i32> = items.iter().map(|item| item.material_id).collect();
+        let material_names = lookup::material_name_map(db, &material_ids).await?;
+
+        Ok(Self::build_order_response(
+            order,
+            items,
+            &supplier_names,
+            &material_names,
+        ))
     }
 
     /// 更新采购订单
@@ -285,7 +317,7 @@ impl PurchaseService {
         db: &sea_orm::DatabaseConnection,
         params: PurchaseOrderQueryParams,
     ) -> Result<crate::shared::PageResponse<PurchaseOrderResponse>, ApiError> {
-        let (items, total) = PurchaseRepository::find_order_page(
+        let (orders, total) = PurchaseRepository::find_order_page(
             db,
             params.page,
             params.page_size.min(100),
@@ -294,36 +326,26 @@ impl PurchaseService {
             params.status,
         ).await?;
 
-        let mut list = Vec::new();
-        for order in items {
-            let order_items = PurchaseRepository::find_items_by_order(db, order.id).await?;
-            list.push(PurchaseOrderResponse {
-                id: order.id,
-                order_code: order.order_code,
-                supplier_id: order.supplier_id,
-                purchase_date: order.purchase_date.format("%Y-%m-%d %H:%M:%S").to_string(),
-                total_amount: order.total_amount,
-                status: order.status,
-                handler: order.handler,
-                remarks: order.remarks,
-                create_time: order.create_time.to_rfc3339(),
-                update_time: order.update_time.to_rfc3339(),
-                items: order_items.into_iter().map(|it| PurchaseItemResponse {
-                    id: it.id,
-                    order_id: it.order_id,
-                    material_id: it.material_id,
-                    quantity: it.quantity,
-                    unit: it.unit,
-                    unit_price: it.unit_price,
-                    total_price: it.total_price,
-                    batch_no: it.batch_no,
-                    production_date: it.production_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                    expiry_date: it.expiry_date.map(|d| d.format("%Y-%m-%d").to_string()),
-                    create_time: it.create_time.to_rfc3339(),
-                    update_time: it.update_time.to_rfc3339(),
-                }).collect(),
-            });
+        let order_ids: Vec<i32> = orders.iter().map(|order| order.id).collect();
+        let all_items = PurchaseRepository::find_items_by_order_ids(db, &order_ids).await?;
+
+        let supplier_ids: Vec<i32> = orders.iter().map(|order| order.supplier_id).collect();
+        let material_ids: Vec<i32> = all_items.iter().map(|item| item.material_id).collect();
+        let supplier_names = lookup::supplier_name_map(db, &supplier_ids).await?;
+        let material_names = lookup::material_name_map(db, &material_ids).await?;
+
+        let mut grouped_items: HashMap<i32, Vec<purchase_item::Model>> = HashMap::new();
+        for item in all_items {
+            grouped_items.entry(item.order_id).or_default().push(item);
         }
+
+        let list = orders
+            .into_iter()
+            .map(|order| {
+                let items = grouped_items.remove(&order.id).unwrap_or_default();
+                Self::build_order_response(order, items, &supplier_names, &material_names)
+            })
+            .collect();
 
         Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }

@@ -82,6 +82,8 @@ pub struct SaleOrderResponse {
     pub id: i32,
     pub order_code: String,
     pub customer_id: i32,
+    /// 客户名称（由 service 层批量回填）
+    pub customer_name: Option<String>,
     pub sale_date: String,
     pub total_amount: Decimal,
     pub status: i32,
@@ -100,6 +102,8 @@ pub struct SaleItemResponse {
     pub id: i32,
     pub order_id: i32,
     pub material_id: i32,
+    /// 药材名称（由 service 层批量回填）
+    pub material_name: Option<String>,
     pub quantity: Decimal,
     pub unit: String,
     pub unit_price: Decimal,

@@ -1,9 +1,12 @@
 //! 销售业务逻辑层
 
+use std::collections::HashMap;
+
 use chrono::Utc;
 use rust_decimal::Decimal;
 use sea_orm::{EntityTrait, QueryOrder, TransactionTrait};
 use crate::shared::{is_unique_violation, money, order_code, validation, ApiError};
+use crate::modules::herb::lookup;
 use crate::modules::herb::sale::entity::{
     sale_order, sale_item,
 };
@@ -175,16 +178,20 @@ impl SaleService {
         Ok(())
     }
 
-    /// 获取销售订单详情（含明细）
-    pub async fn get_order_by_id(db: &sea_orm::DatabaseConnection, id: i32) -> Result<SaleOrderResponse, ApiError> {
-        let order = SaleRepository::find_order_by_id(db, id).await?
-            .ok_or_else(|| ApiError::NotFound("销售订单不存在".to_string()))?;
-        let items = SaleRepository::find_items_by_order(db, id).await?;
+    /// 组装销售订单响应（回填客户 / 药材名称）
+    fn build_order_response(
+        order: sale_order::Model,
+        items: Vec<sale_item::Model>,
+        customer_names: &HashMap<i32, String>,
+        material_names: &HashMap<i32, String>,
+    ) -> SaleOrderResponse {
+        let customer_name = customer_names.get(&order.customer_id).cloned();
 
-        Ok(SaleOrderResponse {
+        SaleOrderResponse {
             id: order.id,
             order_code: order.order_code,
             customer_id: order.customer_id,
+            customer_name,
             sale_date: order.sale_date.format("%Y-%m-%d %H:%M:%S").to_string(),
             total_amount: order.total_amount,
             status: order.status,
@@ -192,19 +199,44 @@ impl SaleService {
             remarks: order.remarks,
             create_time: order.create_time.to_rfc3339(),
             update_time: order.update_time.to_rfc3339(),
-            items: items.into_iter().map(|it| SaleItemResponse {
-                id: it.id,
-                order_id: it.order_id,
-                material_id: it.material_id,
-                quantity: it.quantity,
-                unit: it.unit,
-                unit_price: it.unit_price,
-                total_price: it.total_price,
-                batch_no: it.batch_no,
-                create_time: it.create_time.to_rfc3339(),
-                update_time: it.update_time.to_rfc3339(),
-            }).collect(),
-        })
+            items: items
+                .into_iter()
+                .map(|it| {
+                    let material_name = material_names.get(&it.material_id).cloned();
+                    SaleItemResponse {
+                        id: it.id,
+                        order_id: it.order_id,
+                        material_id: it.material_id,
+                        material_name,
+                        quantity: it.quantity,
+                        unit: it.unit,
+                        unit_price: it.unit_price,
+                        total_price: it.total_price,
+                        batch_no: it.batch_no,
+                        create_time: it.create_time.to_rfc3339(),
+                        update_time: it.update_time.to_rfc3339(),
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// 获取销售订单详情（含明细）
+    pub async fn get_order_by_id(db: &sea_orm::DatabaseConnection, id: i32) -> Result<SaleOrderResponse, ApiError> {
+        let order = SaleRepository::find_order_by_id(db, id).await?
+            .ok_or_else(|| ApiError::NotFound("销售订单不存在".to_string()))?;
+        let items = SaleRepository::find_items_by_order(db, id).await?;
+
+        let customer_names = lookup::customer_name_map(db, &[order.customer_id]).await?;
+        let material_ids: Vec<i32> = items.iter().map(|item| item.material_id).collect();
+        let material_names = lookup::material_name_map(db, &material_ids).await?;
+
+        Ok(Self::build_order_response(
+            order,
+            items,
+            &customer_names,
+            &material_names,
+        ))
     }
 
     /// 更新销售订单
@@ -263,7 +295,7 @@ impl SaleService {
         db: &sea_orm::DatabaseConnection,
         params: SaleOrderQueryParams,
     ) -> Result<crate::shared::PageResponse<SaleOrderResponse>, ApiError> {
-        let (items, total) = SaleRepository::find_order_page(
+        let (orders, total) = SaleRepository::find_order_page(
             db,
             params.page,
             params.page_size.min(100),
@@ -272,34 +304,26 @@ impl SaleService {
             params.status,
         ).await?;
 
-        let mut list = Vec::new();
-        for order in items {
-            let order_items = SaleRepository::find_items_by_order(db, order.id).await?;
-            list.push(SaleOrderResponse {
-                id: order.id,
-                order_code: order.order_code,
-                customer_id: order.customer_id,
-                sale_date: order.sale_date.format("%Y-%m-%d %H:%M:%S").to_string(),
-                total_amount: order.total_amount,
-                status: order.status,
-                handler: order.handler,
-                remarks: order.remarks,
-                create_time: order.create_time.to_rfc3339(),
-                update_time: order.update_time.to_rfc3339(),
-                items: order_items.into_iter().map(|it| SaleItemResponse {
-                    id: it.id,
-                    order_id: it.order_id,
-                    material_id: it.material_id,
-                    quantity: it.quantity,
-                    unit: it.unit,
-                    unit_price: it.unit_price,
-                    total_price: it.total_price,
-                    batch_no: it.batch_no,
-                    create_time: it.create_time.to_rfc3339(),
-                    update_time: it.update_time.to_rfc3339(),
-                }).collect(),
-            });
+        let order_ids: Vec<i32> = orders.iter().map(|order| order.id).collect();
+        let all_items = SaleRepository::find_items_by_order_ids(db, &order_ids).await?;
+
+        let customer_ids: Vec<i32> = orders.iter().map(|order| order.customer_id).collect();
+        let material_ids: Vec<i32> = all_items.iter().map(|item| item.material_id).collect();
+        let customer_names = lookup::customer_name_map(db, &customer_ids).await?;
+        let material_names = lookup::material_name_map(db, &material_ids).await?;
+
+        let mut grouped_items: HashMap<i32, Vec<sale_item::Model>> = HashMap::new();
+        for item in all_items {
+            grouped_items.entry(item.order_id).or_default().push(item);
         }
+
+        let list = orders
+            .into_iter()
+            .map(|order| {
+                let items = grouped_items.remove(&order.id).unwrap_or_default();
+                Self::build_order_response(order, items, &customer_names, &material_names)
+            })
+            .collect();
 
         Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }

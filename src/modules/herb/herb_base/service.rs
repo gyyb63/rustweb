@@ -2,6 +2,7 @@
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait};
 use crate::shared::ApiError;
+use crate::modules::herb::lookup;
 use crate::modules::herb::herb_base::{entity, repository::HerbBaseRepository, model::*};
 
 pub struct HerbBaseService;
@@ -43,7 +44,7 @@ impl HerbBaseService {
         let model = HerbBaseRepository::find_by_id(db, result.last_insert_id).await?
             .ok_or_else(|| ApiError::Internal("创建后查询失败".to_string()))?;
 
-        Ok(model.into())
+        Self::to_response(db, model).await
     }
 
     /// 更新药材基本信息
@@ -88,7 +89,7 @@ impl HerbBaseService {
         let updated = HerbBaseRepository::find_by_id(db, id).await?
             .ok_or_else(|| ApiError::Internal("更新后查询失败".to_string()))?;
 
-        Ok(updated.into())
+        Self::to_response(db, updated).await
     }
 
     /// 删除药材基本信息
@@ -107,11 +108,24 @@ impl HerbBaseService {
         Ok(())
     }
 
+    /// 将扩展实体转换为响应，并按药材编码回填名称
+    async fn to_response(
+        db: &DatabaseConnection,
+        model: crate::modules::herb::herb_base::entity::Model,
+    ) -> Result<HerbBaseResponse, ApiError> {
+        let material_code = model.material_code.clone();
+        let names =
+            lookup::material_name_by_code_map(db, std::slice::from_ref(&material_code)).await?;
+        let mut response: HerbBaseResponse = model.into();
+        response.material_name = names.get(&material_code).cloned();
+        Ok(response)
+    }
+
     /// 获取详情
     pub async fn get_by_id(db: &DatabaseConnection, id: i32) -> Result<HerbBaseResponse, ApiError> {
-        HerbBaseRepository::find_by_id(db, id).await?
-            .map(Into::into)
-            .ok_or_else(|| ApiError::NotFound("药材基本信息不存在".to_string()))
+        let model = HerbBaseRepository::find_by_id(db, id).await?
+            .ok_or_else(|| ApiError::NotFound("药材基本信息不存在".to_string()))?;
+        Self::to_response(db, model).await
     }
 
     /// 分页列表
@@ -126,7 +140,18 @@ impl HerbBaseService {
             params.keyword.as_deref(),
         ).await?;
 
-        let list = items.into_iter().map(Into::into).collect();
+        let codes: Vec<String> = items.iter().map(|item| item.material_code.clone()).collect();
+        let names = lookup::material_name_by_code_map(db, &codes).await?;
+        let list = items
+            .into_iter()
+            .map(|item| {
+                let material_code = item.material_code.clone();
+                let mut response: HerbBaseResponse = item.into();
+                response.material_name = names.get(&material_code).cloned();
+                response
+            })
+            .collect();
+
         Ok(crate::shared::PageResponse::new(list, total, params.page_params()))
     }
 
