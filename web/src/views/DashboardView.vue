@@ -231,7 +231,8 @@ const TREND_TONE_CLASS: Record<StatTrendTone, string> = {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  color: #f8fafc;
+  /* 跟随主题：深色近白、浅色近黑，避免浅色主题下白字看不清 */
+  color: var(--bc-text);
 }
 
 .stat-card__unit {
