@@ -3,6 +3,8 @@ import { http } from '@/utils/request'
 export interface InventoryItem {
   id: number
   material_id: number
+  /** 药材名称（后端回填） */
+  material_name: string | null
   batch_no: string
   quantity: string
   available_quantity: string

@@ -16,7 +16,7 @@ import {
   type InventoryItem,
   type InventoryPageResponse,
 } from '@/api/inventory'
-import { listMaterials } from '@/api/material'
+import { listMaterialOptions } from '@/api/material'
 import { can } from '@/utils/token'
 
 const PAGE_SIZE = 8
@@ -40,7 +40,6 @@ const page = ref(1)
 const loading = ref(false)
 
 const materialOptions = ref<Array<{ value: number; label: string }>>([])
-const materialMap = new Map<number, string>()
 const items = ref<InventoryItem[]>([])
 const total = ref(0)
 
@@ -87,7 +86,7 @@ const rows = computed(() =>
   items.value.map((item) => ({
     id: item.id,
     batchNo: item.batch_no,
-    material: materialMap.get(item.material_id) ?? `#${item.material_id}`,
+    material: item.material_name ?? `#${item.material_id}`,
     quantity: `${item.quantity}${item.unit}`,
     available: item.available_quantity,
     unitPrice: item.unit_price,
@@ -107,13 +106,11 @@ const paged = computed(() => ({
 
 async function loadMaterialOptions() {
   try {
-    const resp = await listMaterials({ page: 1, page_size: 100 })
-    materialOptions.value = resp.list.map((item) => ({
+    const options = await listMaterialOptions()
+    materialOptions.value = options.map((item) => ({
       value: item.id,
       label: item.material_name,
     }))
-    materialMap.clear()
-    resp.list.forEach((item) => materialMap.set(item.id, item.material_name))
   } catch {
     // 选项加载失败不阻断库存列表；拦截器已统一提示错误
   }

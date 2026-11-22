@@ -4,6 +4,8 @@ export interface SaleItemRow {
   id: number
   order_id: number
   material_id: number
+  /** 药材名称（后端回填） */
+  material_name: string | null
   quantity: string
   unit: string
   unit_price: string
@@ -17,6 +19,8 @@ export interface SaleOrderItem {
   id: number
   order_code: string
   customer_id: number
+  /** 客户名称（后端回填） */
+  customer_name: string | null
   sale_date: string
   total_amount: string
   status: number

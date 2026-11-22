@@ -4,6 +4,8 @@ export interface QualityInspectionItem {
   id: number
   inspection_code: string
   material_id: number
+  /** 药材名称（后端回填） */
+  material_name: string | null
   batch_no: string
   inspection_item: string
   result: string | null

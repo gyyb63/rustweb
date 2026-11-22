@@ -4,6 +4,8 @@ export interface PurchaseItemRow {
   id: number
   order_id: number
   material_id: number
+  /** 药材名称（后端回填） */
+  material_name: string | null
   quantity: string
   unit: string
   unit_price: string
@@ -19,6 +21,8 @@ export interface PurchaseOrderItem {
   id: number
   order_code: string
   supplier_id: number
+  /** 供应商名称（后端回填） */
+  supplier_name: string | null
   purchase_date: string
   total_amount: string
   status: number

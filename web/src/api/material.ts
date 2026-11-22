@@ -26,6 +26,14 @@ export interface MaterialItem {
   origins: OriginOption[]
 }
 
+/** 后端 /material/options 返回项 */
+export interface MaterialOption {
+  id: number
+  material_code: string
+  material_name: string
+  category_id: number
+}
+
 export interface MaterialQueryParams {
   page?: number
   page_size?: number
@@ -83,4 +91,9 @@ export function deleteMaterial(id: number): Promise<void> {
 /** 获取分类选项（用于筛选下拉） */
 export function listCategoryOptions(): Promise<CategoryOption[]> {
   return http.get<CategoryOption[]>('/api/herb/category/options')
+}
+
+/** 获取药材选项（用于菜品/处方/溯源等表单下拉） */
+export function listMaterialOptions(): Promise<MaterialOption[]> {
+  return http.get<MaterialOption[]>('/api/herb/material/options')
 }

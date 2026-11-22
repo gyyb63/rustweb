@@ -75,6 +75,7 @@ const rows = computed(() =>
   herbBases.value.map((item) => ({
     id: item.material_code,
     dbId: item.id,
+    materialName: item.material_name || '-',
     latinName: item.latin_name || '-',
     sourcePart: item.source_part || '-',
     xing: item.xing || '-',
@@ -210,6 +211,7 @@ watch(page, () => void loadHerbBases())
           <span class="cell-mono">{{ row.id }}</span>
         </template>
       </el-table-column>
+      <el-table-column prop="materialName" label="药材名称" min-width="120" />
       <el-table-column prop="latinName" label="拉丁学名" min-width="140" />
       <el-table-column prop="sourcePart" label="药用部位" min-width="120" />
       <el-table-column prop="xing" label="性" min-width="80" />

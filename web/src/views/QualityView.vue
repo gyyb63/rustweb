@@ -16,6 +16,7 @@ import {
   type QualityInspectionItem,
   type QualityInspectionPageResponse,
 } from '@/api/quality'
+import { listMaterialOptions } from '@/api/material'
 import { can } from '@/utils/token'
 
 const PAGE_SIZE = 10
@@ -33,6 +34,9 @@ const total = ref(0)
 
 /** 前端仅做体验控制，后端权限中间件仍是最终防线 */
 const canManage = computed(() => can('herb:manage'))
+
+/** 药材下拉选项（新建时选择药材） */
+const materialOptions = ref<Array<{ value: number; label: string }>>([])
 
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
@@ -61,7 +65,13 @@ const fields = computed<CrudField[]>(() => {
   if (editingId.value === null) {
     return [
       { key: 'inspection_code', label: '检验单号', required: true },
-      { key: 'material_id', label: '药材 ID', type: 'number', required: true, precision: 0 },
+      {
+        key: 'material_id',
+        label: '药材名称',
+        type: 'select',
+        required: true,
+        options: materialOptions.value,
+      },
       ...base,
     ]
   }
@@ -91,6 +101,7 @@ const rows = computed(() =>
     id: item.inspection_code,
     dbId: item.id,
     materialId: item.material_id,
+    materialName: item.material_name ?? `#${item.material_id}`,
     batchNo: item.batch_no,
     inspectionItem: item.inspection_item,
     result: item.result || '-',
@@ -186,7 +197,19 @@ function reset() {
   void loadInspections()
 }
 
-onMounted(() => void loadInspections())
+onMounted(() => {
+  void loadInspections()
+  void listMaterialOptions()
+    .then((options) => {
+      materialOptions.value = options.map((item) => ({
+        value: item.id,
+        label: item.material_name,
+      }))
+    })
+    .catch(() => {
+      // 选项加载失败不阻断列表展示
+    })
+})
 
 // 筛选变化只触发一次请求：已在第一页时主动加载，否则交给 page 的 watcher
 watch([query, qualified], () => {
@@ -227,7 +250,7 @@ watch(page, () => void loadInspections())
           <span class="cell-mono">{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="materialId" label="药材ID" min-width="100" />
+      <el-table-column prop="materialName" label="药材名称" min-width="120" />
       <el-table-column prop="batchNo" label="批次号" min-width="140" />
       <el-table-column prop="inspectionItem" label="检验项目" min-width="140" />
       <el-table-column prop="result" label="检验结果" min-width="200" />

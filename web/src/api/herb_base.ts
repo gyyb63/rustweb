@@ -3,6 +3,8 @@ import { http } from '@/utils/request'
 export interface HerbBaseItem {
   id: number
   material_code: string
+  /** 药材名称（后端回填） */
+  material_name: string | null
   latin_name: string | null
   source_part: string | null
   xing: string | null

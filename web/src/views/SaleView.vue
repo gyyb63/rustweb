@@ -15,7 +15,7 @@ import {
   type SaleOrderPageResponse,
 } from '@/api/sale'
 import { listCustomerOptions } from '@/api/customer'
-import { listMaterials } from '@/api/material'
+import { listMaterialOptions } from '@/api/material'
 import { can } from '@/utils/token'
 
 const PAGE_SIZE = 10
@@ -72,13 +72,13 @@ async function loadOptions() {
   try {
     const [customers, materials] = await Promise.all([
       listCustomerOptions(),
-      listMaterials({ page: 1, page_size: 100 }),
+      listMaterialOptions(),
     ])
     customerOptions.value = customers.map((o) => ({
       value: o.id,
       label: `${o.customer_code} ${o.customer_name}`,
     }))
-    materialOptions.value = materials.list.map((o) => ({
+    materialOptions.value = materials.map((o) => ({
       value: o.id,
       label: `${o.material_code} ${o.material_name}`,
     }))
@@ -110,7 +110,7 @@ const rows = computed(() =>
   orders.value.map((item) => ({
     id: item.order_code,
     dbId: item.id,
-    customerId: item.customer_id,
+    customerId: item.customer_name ?? `#${item.customer_id}`,
     saleDate: item.sale_date,
     totalAmount: item.total_amount,
     status: STATUS_LABEL[item.status] ?? '未知',
@@ -235,7 +235,7 @@ watch(page, () => void loadOrders())
           <span class="cell-mono">{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="customerId" label="客户ID" min-width="100" />
+      <el-table-column prop="customerId" label="客户" min-width="150" show-overflow-tooltip />
       <el-table-column prop="saleDate" label="销售日期" min-width="160" />
       <el-table-column prop="totalAmount" label="总金额" min-width="120">
         <template #default="{ row }">¥{{ row.totalAmount }}</template>
@@ -270,13 +270,13 @@ watch(page, () => void loadOrders())
       <template v-if="detailOrder">
         <div class="detail-meta">
           <span>单号：<b>{{ detailOrder.order_code }}</b></span>
-          <span>客户 ID：{{ detailOrder.customer_id }}</span>
+          <span>客户：{{ detailOrder.customer_name ?? `#${detailOrder.customer_id}` }}</span>
           <span>销售日期：{{ detailOrder.sale_date }}</span>
           <span>总金额：<b>¥{{ detailOrder.total_amount }}</b></span>
           <span>状态：{{ STATUS_LABEL[detailOrder.status] ?? '未知' }}</span>
         </div>
         <el-table :data="detailOrder.items" size="small" border>
-          <el-table-column prop="material_id" label="药材ID" min-width="90" />
+          <el-table-column prop="material_name" label="药材名称" min-width="110" />
           <el-table-column prop="quantity" label="数量" min-width="100" />
           <el-table-column prop="unit" label="单位" min-width="80" />
           <el-table-column prop="unit_price" label="单价" min-width="100" />
