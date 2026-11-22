@@ -24,6 +24,8 @@ export interface JwtClaims {
   iat: number
   /** 令牌类型：'access' | 'refresh' */
   typ: string
+  /** 会话 ID（对应后端 sys_user_session.session_id，用于登录互斥） */
+  sid: string
 }
 
 /** 读取 access token */

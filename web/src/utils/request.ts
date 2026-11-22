@@ -45,19 +45,25 @@ const request: AxiosInstance = axios.create({
   },
 })
 
+/** 刷新结果：令牌 + 是否因会话冲突失败（用于给出准确的提示文案） */
+interface RefreshResult {
+  accessToken: string | null
+  sessionConflict: boolean
+}
+
 /** 同一时刻只允许一个 refresh 请求，其余请求复用同一 Promise */
-let refreshPromise: Promise<string | null> | null = null
+let refreshPromise: Promise<RefreshResult> | null = null
 
 /** 是否正在跳转登录页，避免并发 401 重复提示 */
 let redirecting = false
 
 /** 跳转到登录页并带上原始目标地址 */
-function redirectToLogin(): void {
+function redirectToLogin(message = '登录已过期，请重新登录'): void {
   clearTokens()
   if (redirecting || window.location.pathname === '/login') return
   redirecting = true
 
-  ElMessage.warning('登录已过期，请重新登录')
+  ElMessage.warning(message)
   const current = window.location.pathname + window.location.search
   const base = import.meta.env.BASE_URL || '/'
   const loginPath = base.endsWith('/') ? `${base}login` : `${base}/login`
@@ -68,11 +74,11 @@ function redirectToLogin(): void {
  * 用 refresh token 换取新令牌对
  *
  * 使用裸 axios，避免再次进入本文件的拦截器造成递归；
- * 返回 null 表示刷新失败（过期/被禁用/网络错误）。
+ * accessToken 为 null 表示刷新失败，sessionConflict 标识是否因被顶下线而失败。
  */
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(): Promise<RefreshResult> {
   const refreshToken = getRefreshToken()
-  if (!refreshToken) return null
+  if (!refreshToken) return { accessToken: null, sessionConflict: false }
 
   try {
     const { data } = await axios.post<ApiEnvelope<TokenPair>>(
@@ -80,11 +86,16 @@ async function refreshAccessToken(): Promise<string | null> {
       { token: refreshToken },
       { headers: { 'Content-Type': 'application/json' }, timeout: 10000 },
     )
-    if (data?.code !== 200 || !data.data?.access_token) return null
+    if (data?.code !== 200 || !data.data?.access_token) {
+      return { accessToken: null, sessionConflict: false }
+    }
     setTokens(data.data.access_token, data.data.refresh_token)
-    return data.data.access_token
-  } catch {
-    return null
+    return { accessToken: data.data.access_token, sessionConflict: false }
+  } catch (error: any) {
+    return {
+      accessToken: null,
+      sessionConflict: error?.response?.headers?.['x-auth-reason'] === 'session-conflict',
+    }
   }
 }
 
@@ -142,20 +153,35 @@ request.interceptors.response.use(
     // 登录/刷新/登出不参与自动刷新，避免递归
     const isAuthCall = url.startsWith('/auth/') || url.startsWith('auth/')
 
+    // 会话冲突（账号在其他设备登录）：旧 refresh 必然也会被拒绝，
+    // 跳过自动刷新，直接提示并跳转登录页。
+    // 登出请求除外：前端并发注销 access/refresh，先到的请求会清理会话，
+    // 后到的请求可能收到会话冲突，此时属于正常登出流程，不应误报"被挤下线"。
+    const authReason = error?.response?.headers?.['x-auth-reason']
+    const isLogoutCall = url.startsWith('/auth/logout')
+    if (status === 401 && authReason === 'session-conflict' && !isLogoutCall) {
+      redirectToLogin('账号已在其他设备登录，请重新登录')
+      return Promise.reject(normalizeError(error))
+    }
+
     if (status === 401 && config && !config._retry && !isAuthCall) {
       config._retry = true
       refreshPromise ??= refreshAccessToken().finally(() => {
         refreshPromise = null
       })
-      const accessToken = await refreshPromise
-      if (accessToken) {
+      const refreshed = await refreshPromise
+      if (refreshed?.accessToken) {
         config.headers = {
           ...(config.headers as Record<string, string>),
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${refreshed.accessToken}`,
         }
         return request(config)
       }
-      redirectToLogin()
+      redirectToLogin(
+        refreshed?.sessionConflict
+          ? '账号已在其他设备登录，请重新登录'
+          : undefined,
+      )
       return Promise.reject(normalizeError(error))
     }
 
