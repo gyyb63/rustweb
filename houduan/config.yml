@@ -1,5 +1,5 @@
 # myconfig.yml - 基础配置文件
-# 环境变量覆盖格式：APP_<SECTION>__<KEY>  例：APP_DATABASE__URL
+# 环境变量覆盖格式：APP__<SECTION>__<KEY>  例：APP__DATABASE__MYSQL__PASSWORD
 
 server:
   host: "127.0.0.1"
@@ -8,6 +8,7 @@ server:
 
 database:
   # url: "mysql://root:371727@127.0.0.1:3306/herb?charset=utf8mb4&timezone=UTC"
+  #url:"mysql://root:xVevpoA9xB3FDJ3EdyCZWeij@mysql-bhwwiyca-sunny-orbit-7.cloady.io:3306/app"
   mysql:
     username: "root"
     password: "371727"
