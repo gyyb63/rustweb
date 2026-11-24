@@ -105,6 +105,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '单位换算', requiresAuth: true },
   },
   {
+    path: '/chat',
+    name: 'chat',
+    component: () => import('@/views/ChatView.vue'),
+    meta: { title: '团队聊天室', requiresAuth: true },
+  },
+  {
     path: '/users',
     name: 'users',
     component: () => import('@/views/UsersView.vue'),

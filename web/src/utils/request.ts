@@ -58,7 +58,7 @@ let refreshPromise: Promise<RefreshResult> | null = null
 let redirecting = false
 
 /** 跳转到登录页并带上原始目标地址 */
-function redirectToLogin(message = '登录已过期，请重新登录'): void {
+export function redirectToLogin(message = '登录已过期，请重新登录'): void {
   clearTokens()
   if (redirecting || window.location.pathname === '/login') return
   redirecting = true
