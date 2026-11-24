@@ -19,4 +19,4 @@ pub use login_guard::LoginGuard;
 pub use pagination::{PageParams, PageResponse};
 pub use request::{BatchIdsRequest, IdPath, SortUpdateRequest, StatusUpdateRequest};
 pub use response::Rapi;
-pub use state::{AppState, TokenBlacklist};
+pub use state::{AppState, ChatEvent, ChatHub, TokenBlacklist};

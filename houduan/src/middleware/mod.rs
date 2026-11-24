@@ -8,6 +8,6 @@ pub mod auth;
 pub mod permission;
 pub mod request_log;
 
-pub use auth::{auth_middleware, extract_bearer_token, AuthUser};
+pub use auth::{auth_middleware, extract_bearer_token, verify_access_token, AuthUser};
 pub use permission::{permission_middleware, PermissionPolicy};
 pub use request_log::request_logger;

@@ -15,6 +15,9 @@ pub mod config;
 /// HTTP 中间件（认证 / 权限 / 请求日志）
 pub mod middleware;
 
+/// 聊天室模块（WebSocket 实时消息 + 历史查询）
+pub mod chat;
+
 /// 业务模块（认证 / 药材）
 pub mod modules;
 
@@ -23,7 +26,7 @@ pub mod shared;
 
 use sea_orm::Database;
 
-use crate::shared::{AppState, LoginGuard, TokenBlacklist};
+use crate::shared::{AppState, ChatHub, LoginGuard, TokenBlacklist};
 
 /// 启动 HTTP 服务（进程序入口）
 ///
@@ -59,6 +62,7 @@ pub async fn run() {
             security.get_login_max_failures(),
             security.get_login_lockout_seconds(),
         ),
+        chat_hub: ChatHub::new(),
     };
 
     // 5. 路由装配：业务模块与中间件在 app.rs 中统一挂载
