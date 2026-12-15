@@ -31,23 +31,22 @@ pub struct AppConfig {
 
 impl AppConfig {
     /// 按优先级加载配置
-    pub fn load() -> Result<Self, ConfigError> {
-        let env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".into());
-        let config_dir = std::env::var("CONFIG_DIR").unwrap_or_else(|_| ".".into());
+    // pub fn load1() -> Result<Self, ConfigError> {
+    //     let env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".into());
+    //     let config_dir = std::env::var("CONFIG_DIR").unwrap_or_else(|_| ".".into());
 
-        Config::builder()
-            .add_source(File::with_name(&format!("{}/config", config_dir)).required(true))
-            .add_source(File::with_name(&format!("{}/config.{}", config_dir, env)).required(false))
-            .add_source(Environment::with_prefix("APP").separator("__"))
-            .build()?
-            .try_deserialize()
-    }
-    // ///新配置
-    // pub fn load1()->Result<Self,toml::de::Error>{
-    //     let con=std::fs::read_to_string("config.toml").expect("config.toml配置文件读取失败");
-    //     println!("{:#?}",con);
-    //     toml::from_str(con.as_str()).map_err(|e|e.into())
+    //     Config::builder()
+    //         .add_source(File::with_name(&format!("{}/config", config_dir)).required(true))
+    //         .add_source(File::with_name(&format!("{}/config.{}", config_dir, env)).required(false))
+    //         .add_source(Environment::with_prefix("APP").separator("__"))
+    //         .build()?
+    //         .try_deserialize()
     // }
+    /// 使用toml读取配置文件
+    pub fn load()->Result<Self,toml::de::Error>{
+        let con=std::fs::read_to_string("config.toml").expect("config.toml配置文件读取失败");
+        toml::from_str(con.as_str()).map_err(|e|e.into())
+    }
     /// 获取 JWT 配置
     pub fn get_jwt_config(&self) -> &jwt::JwtConfig {
         &self.jwt
