@@ -8,8 +8,9 @@ license = "MIT"
 
 [dependencies]
 # Web框架
-axum = {version="0.8.9",features = ["multipart"]}
+axum = { version = "0.8.9", features = ["multipart", "ws"] }
 axum-extra = { version = "0.12", features = ["typed-header"] }
+futures-util = { version = "0.3", features = ["sink"] }
 
 
 # 数据库
@@ -47,7 +48,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "jso
 # 异步
 tokio = { version = "1", features = ["full", "macros"] }
 
-
+toml = {version = "1.2.3+spec-1.1.0",features = ["display","debug"]}
 
 
 # [dev-dependencies]
@@ -58,3 +59,6 @@ tokio = { version = "1", features = ["full", "macros"] }
 
 # [build-dependencies]
 # sea-orm = { version = "1", features = ["sqlx-mysql", "runtime-tokio-rustls", "macros"] }
+
+
+
