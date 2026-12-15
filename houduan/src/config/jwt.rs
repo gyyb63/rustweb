@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-/// `config.yml` 中预置的开发默认密钥，生产环境禁止使用
+/// `config.yml.bak` 中预置的开发默认密钥，生产环境禁止使用
 const DEFAULT_SECRET: &str = "herb-mgmt-super-secret-key-change-in-production-min-32-chars";
 
 /// JWT 配置结构体
 ///
-/// 与 `config.yml` 中 `jwt` 节一一对应：
+/// 与 `config.yml.bak` 中 `jwt` 节一一对应：
 /// ```yaml
 /// jwt:
 ///   secret: "..."
@@ -67,7 +67,7 @@ impl JwtConfig {
         }
         if env.eq_ignore_ascii_case("production") && self.secret == DEFAULT_SECRET {
             return Err(
-                "生产环境禁止使用 config.yml 默认 JWT 密钥，请通过 APP__JWT__SECRET 注入"
+                "生产环境禁止使用 config.yml.bak 默认 JWT 密钥，请通过 APP__JWT__SECRET 注入"
                     .to_string(),
             );
         }

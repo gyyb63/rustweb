@@ -1,6 +1,6 @@
 //! 安全相关配置
 //!
-//! 对应 `config.yml` 的 `security` 节：
+//! 对应 `config.yml.bak` 的 `security` 节：
 //! ```yaml
 //! security:
 //!   login_max_failures: 5

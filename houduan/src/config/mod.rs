@@ -1,6 +1,6 @@
 //! 配置模块
 //!
-//! 分层加载：`config.yml` < `config.{APP_ENV}.yml` < 环境变量（`APP__` 前缀，`__` 分隔）。
+//! 分层加载：`config.yml.bak` < `config.{APP_ENV}.yml` < 环境变量（`APP__` 前缀，`__` 分隔）。
 //! 全局单例通过 `get_config()` 访问。
 
 mod database;
@@ -12,6 +12,7 @@ mod server;
 use ::config::{Config, ConfigError, Environment, File};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
+use toml;
 
 /// 应用配置根结构
 #[derive(Debug, Clone, Deserialize)]
@@ -41,7 +42,12 @@ impl AppConfig {
             .build()?
             .try_deserialize()
     }
-
+    // ///新配置
+    // pub fn load1()->Result<Self,toml::de::Error>{
+    //     let con=std::fs::read_to_string("config.toml").expect("config.toml配置文件读取失败");
+    //     println!("{:#?}",con);
+    //     toml::from_str(con.as_str()).map_err(|e|e.into())
+    // }
     /// 获取 JWT 配置
     pub fn get_jwt_config(&self) -> &jwt::JwtConfig {
         &self.jwt

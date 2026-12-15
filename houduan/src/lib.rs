@@ -9,7 +9,7 @@
 /// 应用路由装配
 pub mod app;
 
-/// 配置模块（config.yml < config.{env}.yml < 环境变量）
+/// 配置模块（config.yml.bak < config.{env}.yml < 环境变量）
 pub mod config;
 
 /// HTTP 中间件（认证 / 权限 / 请求日志）
@@ -24,6 +24,9 @@ pub mod modules;
 /// 共享内核（统一响应、错误、状态、JWT、分页）
 pub mod shared;
 
+///数据库表格
+pub mod db;
+
 use sea_orm::Database;
 
 use crate::shared::{AppState, ChatHub, LoginGuard, TokenBlacklist};
@@ -35,7 +38,6 @@ use crate::shared::{AppState, ChatHub, LoginGuard, TokenBlacklist};
 pub async fn run() {
     // 1. 配置：全局只加载一次（Lazy），后面拿到的是 &'static
     let config = config::get_config();
-
     // 1.1 JWT 安全校验：密钥过短或生产环境仍用默认密钥时直接拒绝启动
     let app_env = std::env::var("APP_ENV").unwrap_or_else(|_| "development".to_string());
     config
@@ -68,7 +70,7 @@ pub async fn run() {
     // 5. 路由装配：业务模块与中间件在 app.rs 中统一挂载
     let app = app::build_router(state);
 
-    // 6. 监听：地址来自 config.yml 的 server.host / server.port（默认 127.0.0.1:8080）
+    // 6. 监听：地址来自 config.yml.bak 的 server.host / server.port（默认 127.0.0.1:8080）
     let listener = tokio::net::TcpListener::bind(format!(
         "{}:{}",
         config.server.get_host(),

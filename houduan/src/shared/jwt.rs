@@ -83,7 +83,7 @@ pub struct TokenInput {
 /// - typ: 令牌类型（access/refresh），决定过期时间与 typ 声明
 /// - 返回: 签名后的 JWT 字符串 (header.payload.signature)；错误见 jsonwebtoken::errors::Error
 ///
-/// 说明: 签名算法硬编码 HS256（与 config.yml `jwt.algorithm` 一致）；
+/// 说明: 签名算法硬编码 HS256（与 config.yml.bak `jwt.algorithm` 一致）；
 ///       `jwt.algorithm` 配置项预留动态算法扩展，本轮不实现解析。
 pub fn encode_token(
     input: &TokenInput,
