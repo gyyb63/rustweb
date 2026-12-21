@@ -1,4 +1,4 @@
-# rustxm · 本草云（中药材管理系统）
+# rustweb · 本草云（中药材管理系统）
 
 基于 Rust Axum + Sea-ORM 与 Vue 3 + TypeScript 的全栈中药材管理系统，覆盖药材主数据、采购销售、库存质检、批次溯源、处方调剂、药方模板、熬药扣库与单位换算等业务。
 
@@ -39,7 +39,7 @@ pnpm type-check
 
 远程部署使用 `deploy.sh` 或手动 `docker run` 启动三个容器（后端 `houduan:latest`、前端 `qianduan:latest`、数据库 `mysql-herb`），同在 `rustxm-net` 网络。数据库导入与会话表补建步骤见 [本地文档/数据库导出.md](本地文档/数据库导出.md)。
 
-> ⚠️ 生产环境必须通过 `APP__JWT__SECRET` 注入 ≥32 字节随机密钥；数据库密码与默认 JWT 密钥在 `houduan/config.yml` 中为明文，请勿外传。
+> ⚠️ 生产环境必须通过 `APP__JWT__SECRET` 注入 ≥32 字节随机密钥；数据库密码与默认 JWT 密钥在 `houduan/config.yml.bak` 中为明文，请勿外传。
 
 ## 默认账号
 
