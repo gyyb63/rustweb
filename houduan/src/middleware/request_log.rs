@@ -16,7 +16,7 @@ use axum::response::Response;
 /// - req: 原始请求
 /// - next: 下游处理器（整个路由层）
 /// - 返回: 下游构造的响应（原样透传）
-pub async fn request_logger(req: Request, next: Next) -> Response {
+pub async fn print_logger(req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let uri = req.uri().clone();
     let start = Instant::now();

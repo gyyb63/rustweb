@@ -48,7 +48,7 @@ pub async fn run() {
     // 2. 日志：要最早初始化，否则之前的日志会被丢弃
     config.logging.init();
     tracing::info!("日志初始化成功");
-
+    // config::AppConfig::load1();
     // 3. 数据库：连不上直接 panic，无重试
     let db = Database::connect(&config.database.get_mysql().expect("连接错误了").url())
         .await
